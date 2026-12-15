@@ -1,0 +1,157 @@
+
+import dotenv from "dotenv";
+import mongoose from "mongoose";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import User from "../../models/User.js";
+import Wallet from "../../models/Wallet.js";
+import Transaction from "../../models/Transaction.js";
+
+import { processWalletTransaction } from "../../services/walletService.js";
+import { TRANSACTION_TYPES } from "../../utils/constants.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({
+  path: path.resolve(__dirname, "../../../.env"),
+});
+
+const TEST_AMOUNT = 10;
+const REQUEST_COUNT = 5;
+
+async function runWalletIdempotencyTest() {
+  try {
+    const testUri = process.env.TEST_MONGO_URI;
+
+    if (!testUri) {
+      throw new Error("TEST_MONGO_URI is missing");
+    }
+
+    const databaseName = new URL(testUri).pathname.replace("/", "");
+
+    if (databaseName !== "veloop_wallet_test") {
+      throw new Error("Safety check failed: incorrect test database");
+    }
+
+    await mongoose.connect(testUri);
+
+    if (mongoose.connection.name !== "veloop_wallet_test") {
+      throw new Error("Connected to an unexpected database");
+    }
+
+    console.log("Test database connected");
+
+    const user = await User.findOne({
+      email: "dhilip.test@example.com",
+    });
+
+    if (!user) {
+      throw new Error("Test user not found");
+    }
+
+    const walletBefore = await Wallet.findOne({
+      user: user._id,
+    });
+
+    if (!walletBefore) {
+      throw new Error("Test wallet not found");
+    }
+
+    const balanceBefore = walletBefore.balances.get("VE") ?? 0;
+
+    const idempotencyKey = `wallet-idempotency-${Date.now()}`;
+
+    console.log("Balance before:", balanceBefore);
+    console.log("Starting 5 requests with the same idempotency key...");
+
+    const results = await Promise.allSettled(
+      Array.from({ length: REQUEST_COUNT }, () =>
+        processWalletTransaction({
+          userId: user._id,
+          type: TRANSACTION_TYPES.CREDIT,
+          currency: "VE",
+          amount: TEST_AMOUNT,
+          description: "Wallet idempotency test",
+          idempotencyKey,
+          metadata: {
+            source: "WALLET_IDEMPOTENCY_TEST",
+          },
+        })
+      )
+    );
+
+    const successful = results.filter(
+      (result) => result.status === "fulfilled"
+    );
+
+    const failed = results.filter(
+      (result) => result.status === "rejected"
+    );
+
+    const walletAfter = await Wallet.findOne({
+      user: user._id,
+    });
+
+    const balanceAfter = walletAfter.balances.get("VE") ?? 0;
+
+    const transactions = await Transaction.find({
+      user: user._id,
+      idempotencyKey,
+    });
+
+    const expectedBalance = balanceBefore + TEST_AMOUNT;
+
+    const balancePassed = balanceAfter === expectedBalance;
+    const transactionPassed = transactions.length === 1;
+
+    const passed =
+      successful.length === REQUEST_COUNT &&
+      balancePassed &&
+      transactionPassed;
+
+    console.log("\n========== WALLET IDEMPOTENCY TEST ==========");
+    console.log("Total requests:", REQUEST_COUNT);
+    console.log("Successful requests:", successful.length);
+    console.log("Failed requests:", failed.length);
+    console.log("Unique transaction records:", transactions.length);
+    console.log("Balance before:", balanceBefore);
+    console.log("Balance after:", balanceAfter);
+    console.log("Expected balance:", expectedBalance);
+
+    console.log(
+      "Balance verification:",
+      balancePassed ? "PASS" : "FAIL"
+    );
+
+    console.log(
+      "Single transaction verification:",
+      transactionPassed ? "PASS" : "FAIL"
+    );
+
+    if (failed.length > 0) {
+      failed.forEach((result, index) => {
+        console.log(
+          `Failed request ${index + 1}:`,
+          result.reason?.message || result.reason
+        );
+      });
+    }
+
+    console.log("\nTEST RESULT:", passed ? "PASS" : "FAIL");
+
+    if (!passed) {
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    console.error("Test error:", error.message);
+    process.exitCode = 1;
+  } finally {
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.disconnect();
+    }
+  }
+}
+
+runWalletIdempotencyTest();
