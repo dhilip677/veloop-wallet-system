@@ -5,6 +5,7 @@ const tests = [
   ["Payout Concurrency", "src/scripts/tests/payoutConcurrencyTest.js"],
   ["Payout Idempotency", "src/scripts/tests/payoutIdempotencyConcurrencyTest.js"],
   ["Reward Concurrency", "src/scripts/tests/rewardConcurrencyTest.js"],
+  ["Reward Frozen Wallet", "src/scripts/tests/rewardFrozenWalletTest.js"],
   ["Payout Refund Concurrency", "src/scripts/tests/payoutRefundConcurrencyTest.js"],
   ["Wallet Concurrency", "src/scripts/tests/walletConcurrencyTest.js"],
   ["Wallet Debit Concurrency", "src/scripts/tests/walletDebitConcurrencyTest.js"],

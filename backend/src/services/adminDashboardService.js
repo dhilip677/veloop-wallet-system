@@ -4,7 +4,10 @@ import Wallet from "../models/Wallet.js";
 import Transaction from "../models/Transaction.js";
 import Payout from "../models/Payout.js";
 
-import { WALLET_CURRENCIES } from "../utils/constants.js";
+import {
+  WALLET_CURRENCIES,
+  PAYOUT_STATUS,
+} from "../utils/constants.js";
 
 // Get admin dashboard statistics
 export const getAdminDashboardStats = async () => {
@@ -16,36 +19,47 @@ export const getAdminDashboardStats = async () => {
     totalTransactions,
     totalPayouts,
     pendingPayouts,
+    approvedPayouts,
+    processingPayouts,
     completedPayouts,
     rejectedPayouts,
+    failedPayouts,
     currencyBalances,
   ] = await Promise.all([
     User.countDocuments(),
 
-    User.countDocuments({
-      isActive: true,
-    }),
+    User.countDocuments({ isActive: true }),
 
     Wallet.countDocuments(),
 
-    Wallet.countDocuments({
-      isFrozen: true,
-    }),
+    Wallet.countDocuments({ isFrozen: true }),
 
     Transaction.countDocuments(),
 
     Payout.countDocuments(),
 
     Payout.countDocuments({
-      status: "PENDING",
+      status: PAYOUT_STATUS.PENDING,
     }),
 
     Payout.countDocuments({
-      status: "COMPLETED",
+      status: PAYOUT_STATUS.APPROVED,
     }),
 
     Payout.countDocuments({
-      status: "REJECTED",
+      status: PAYOUT_STATUS.PROCESSING,
+    }),
+
+    Payout.countDocuments({
+      status: PAYOUT_STATUS.COMPLETED,
+    }),
+
+    Payout.countDocuments({
+      status: PAYOUT_STATUS.REJECTED,
+    }),
+
+    Payout.countDocuments({
+      status: PAYOUT_STATUS.FAILED,
     }),
 
     Wallet.aggregate([
@@ -106,8 +120,11 @@ export const getAdminDashboardStats = async () => {
     payouts: {
       total: totalPayouts,
       pending: pendingPayouts,
+      approved: approvedPayouts,
+      processing: processingPayouts,
       completed: completedPayouts,
       rejected: rejectedPayouts,
+      failed: failedPayouts,
     },
   };
 };

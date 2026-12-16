@@ -17,14 +17,58 @@ function AuditLogs() {
   const [entityType, setEntityType] = useState("");
   const [action, setAction] = useState("");
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadAuditLogs = async () => {
+      setLoading(true);
+
+      try {
+        const params = new URLSearchParams({
+          page: "1",
+          limit: "10",
+        });
+
+        if (entityType) {
+          params.append("entityType", entityType);
+        }
+
+        if (action) {
+          params.append("action", action);
+        }
+
+        const response = await apiRequest(
+          `/audit-logs?${params.toString()}`
+        );
+
+        if (cancelled) return;
+
+        setLogs(response.data.logs || []);
+        setPagination(response.data.pagination);
+        setError("");
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || "Unable to load audit logs");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadAuditLogs();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [entityType, action]);
 
   const fetchAuditLogs = async (page = 1) => {
     try {
-      setLoading(true);
-      setError("");
-
       const params = new URLSearchParams({
         page: String(page),
         limit: "10",
@@ -44,6 +88,7 @@ function AuditLogs() {
 
       setLogs(response.data.logs || []);
       setPagination(response.data.pagination);
+      setError("");
     } catch (err) {
       setError(err.message || "Unable to load audit logs");
     } finally {
@@ -51,9 +96,10 @@ function AuditLogs() {
     }
   };
 
-  useEffect(() => {
-    fetchAuditLogs(1);
-  }, [entityType, action]);
+  const loadAuditLogs = (page) => {
+    setLoading(true);
+    fetchAuditLogs(page);
+  };
 
   const formatDate = (date) => {
     return new Date(date).toLocaleString("en-IN", {
@@ -83,8 +129,6 @@ function AuditLogs() {
 
       <main className="main-content">
         <div className="audit-page">
-
-          {/* Page Header */}
           <div className="audit-header">
             <div>
               <span className="audit-eyebrow">
@@ -101,7 +145,7 @@ function AuditLogs() {
             <button
               className="audit-refresh"
               onClick={() =>
-                fetchAuditLogs(pagination.currentPage)
+                loadAuditLogs(pagination.currentPage)
               }
               disabled={loading}
             >
@@ -109,15 +153,11 @@ function AuditLogs() {
             </button>
           </div>
 
-          {/* Summary Cards */}
           <div className="audit-summary">
-
             <div className="audit-summary-card">
               <span>Total Audit Logs</span>
 
-              <strong>
-                {pagination.totalLogs}
-              </strong>
+              <strong>{pagination.totalLogs}</strong>
 
               <small>
                 Recorded system activities
@@ -127,21 +167,16 @@ function AuditLogs() {
             <div className="audit-summary-card">
               <span>Current Page</span>
 
-              <strong>
-                {pagination.currentPage}
-              </strong>
+              <strong>{pagination.currentPage}</strong>
 
               <small>
                 Page {pagination.currentPage} of{" "}
                 {pagination.totalPages}
               </small>
             </div>
-
           </div>
 
-          {/* Activity History */}
           <div className="audit-content">
-
             <div className="audit-section-header">
               <div>
                 <h2>Activity History</h2>
@@ -152,9 +187,7 @@ function AuditLogs() {
               </div>
             </div>
 
-            {/* Filters */}
             <div className="audit-filters">
-
               <div>
                 <label>Entity Type</label>
 
@@ -200,17 +233,14 @@ function AuditLogs() {
                   </option>
                 </select>
               </div>
-
             </div>
 
-            {/* Error Message */}
             {error && (
               <div className="audit-error">
                 {error}
               </div>
             )}
 
-            {/* Audit Logs Table */}
             {loading ? (
               <div className="audit-empty">
                 Loading audit logs...
@@ -221,9 +251,7 @@ function AuditLogs() {
               </div>
             ) : (
               <div className="audit-table-wrapper">
-
                 <table className="audit-table">
-
                   <thead>
                     <tr>
                       <th>Date & Time</th>
@@ -237,7 +265,6 @@ function AuditLogs() {
                   <tbody>
                     {logs.map((log) => (
                       <tr key={log._id}>
-
                         <td>
                           {formatDate(log.createdAt)}
                         </td>
@@ -262,42 +289,32 @@ function AuditLogs() {
                           </span>
                         </td>
 
-                        <td>
-                          {log.entityType}
-                        </td>
+                        <td>{log.entityType}</td>
 
                         <td>
                           {log.description || "No description"}
                         </td>
-
                       </tr>
                     ))}
                   </tbody>
-
                 </table>
-
               </div>
             )}
 
-            {/* Pagination */}
             <div className="audit-pagination">
-
               <span>
                 Page {pagination.currentPage} of{" "}
                 {pagination.totalPages}
               </span>
 
               <div>
-
                 <button
                   disabled={
                     loading ||
                     pagination.currentPage <= 1
                   }
                   onClick={() =>
-                    fetchAuditLogs(
-                      pagination.currentPage - 1
-                    )
+                    loadAuditLogs(pagination.currentPage - 1)
                   }
                 >
                   Previous
@@ -310,18 +327,13 @@ function AuditLogs() {
                       pagination.totalPages
                   }
                   onClick={() =>
-                    fetchAuditLogs(
-                      pagination.currentPage + 1
-                    )
+                    loadAuditLogs(pagination.currentPage + 1)
                   }
                 >
                   Next
                 </button>
-
               </div>
-
             </div>
-
           </div>
         </div>
       </main>

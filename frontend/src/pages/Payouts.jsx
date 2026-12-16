@@ -1,5 +1,6 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import { apiRequest } from "../services/api";
 import "../App.css";
@@ -23,6 +24,8 @@ const INITIAL_FORM = {
 };
 
 function Payouts() {
+  const navigate = useNavigate();
+
   const [payouts, setPayouts] = useState([]);
   const [wallet, setWallet] = useState(null);
 
@@ -40,61 +43,123 @@ function Payouts() {
   const [currencyFilter, setCurrencyFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
-  // Fetch payout history
-  const fetchPayouts = async () => {
+  const fetchPayouts = useCallback(async () => {
+    if (!sessionStorage.getItem("token")) {
+      navigate("/login", { replace: true });
+      return;
+    }
+
     try {
       setLoading(true);
+      setError("");
 
       const response = await apiRequest("/payouts/my");
+      const data = response.data?.payouts;
 
-      setPayouts(response.data?.payouts || []);
-      setError("");
+      if (!Array.isArray(data)) {
+        throw new Error("Invalid payout history response.");
+      }
+
+      setPayouts(data);
     } catch (err) {
       setError(err.message || "Failed to load payouts.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [navigate]);
 
-  // Fetch wallet balance
-  const fetchWallet = async () => {
+  const fetchWallet = useCallback(async () => {
+    if (!sessionStorage.getItem("token")) {
+      navigate("/login", { replace: true });
+      return;
+    }
+
     try {
       setWalletLoading(true);
+      setWalletError("");
 
       const response = await apiRequest("/wallet/summary");
 
       if (response.success && response.data?.wallet) {
         setWallet(response.data.wallet);
-        setWalletError("");
       } else {
+        setWallet(null);
         setWalletError("Unable to load wallet balance.");
       }
     } catch (err) {
+      setWallet(null);
       setWalletError(
         err.message || "Failed to load wallet balance."
       );
     } finally {
       setWalletLoading(false);
     }
-  };
+  }, [navigate]);
 
-  // Refresh payout history and wallet
   const handleRefresh = async () => {
-    setError("");
     setSuccess("");
-
-    await Promise.all([
-      fetchPayouts(),
-      fetchWallet(),
-    ]);
+    await Promise.all([fetchPayouts(), fetchWallet()]);
   };
 
   useEffect(() => {
-    fetchPayouts();
-    fetchWallet();
-  }, []);
+    let cancelled = false;
 
-  // Handle form inputs
+    const loadInitialData = async () => {
+      if (!sessionStorage.getItem("token")) {
+        navigate("/login", { replace: true });
+        return;
+      }
+
+      const [payoutResult, walletResult] = await Promise.allSettled([
+        apiRequest("/payouts/my"),
+        apiRequest("/wallet/summary"),
+      ]);
+
+      if (cancelled) return;
+
+      if (payoutResult.status === "fulfilled") {
+        const data = payoutResult.value.data?.payouts;
+
+        if (Array.isArray(data)) {
+          setPayouts(data);
+          setError("");
+        } else {
+          setError("Invalid payout history response.");
+        }
+      } else {
+        setError(
+          payoutResult.reason?.message || "Failed to load payouts."
+        );
+      }
+
+      if (walletResult.status === "fulfilled") {
+        const response = walletResult.value;
+
+        if (response.success && response.data?.wallet) {
+          setWallet(response.data.wallet);
+          setWalletError("");
+        } else {
+          setWallet(null);
+          setWalletError("Unable to load wallet balance.");
+        }
+      } else {
+        setWallet(null);
+        setWalletError(
+          walletResult.reason?.message || "Failed to load wallet balance."
+        );
+      }
+
+      setLoading(false);
+      setWalletLoading(false);
+    };
+
+    loadInitialData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
+
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -107,9 +172,10 @@ function Payouts() {
     setSuccess("");
   };
 
-  // Submit payout request
   const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (submitting) return;
 
     setError("");
     setSuccess("");
@@ -137,7 +203,7 @@ function Payouts() {
 
     if (amount > availableBalance) {
       setError(
-        `Insufficient ${form.currency} balance. Available balance: ${availableBalance}`
+        `Insufficient ${form.currency} balance. Available balance: ${formatAmount(availableBalance)}`
       );
       return;
     }
@@ -194,10 +260,7 @@ function Payouts() {
       setSuccess("Payout request submitted successfully!");
       setForm({ ...INITIAL_FORM });
 
-      await Promise.all([
-        fetchPayouts(),
-        fetchWallet(),
-      ]);
+      await Promise.all([fetchPayouts(), fetchWallet()]);
     } catch (err) {
       setError(err.message || "Failed to submit payout request.");
     } finally {
@@ -205,14 +268,13 @@ function Payouts() {
     }
   };
 
-  // Search and filters
   const filteredPayouts = useMemo(() => {
     return payouts.filter((payout) => {
       const searchText = search.toLowerCase();
 
       const matchesSearch =
         (payout.reference || "").toLowerCase().includes(searchText) ||
-        (payout._id || "").toLowerCase().includes(searchText) ||
+        String(payout._id || "").toLowerCase().includes(searchText) ||
         (payout.paymentMethod || "").toLowerCase().includes(searchText) ||
         (payout.currency || "").toLowerCase().includes(searchText) ||
         (payout.status || "").toLowerCase().includes(searchText);
@@ -229,37 +291,31 @@ function Payouts() {
     });
   }, [payouts, search, currencyFilter, statusFilter]);
 
-  // Summary calculations
-  const pendingCount = payouts.filter(
-    (payout) => payout.status === "PENDING"
-  ).length;
+  const getStatusCount = (status) =>
+    payouts.filter(
+      (payout) => (payout.status || "").toUpperCase() === status
+    ).length;
 
-  const completedCount = payouts.filter(
-    (payout) => payout.status === "COMPLETED"
-  ).length;
+  const pendingCount = getStatusCount("PENDING");
+  const completedCount = getStatusCount("COMPLETED");
+  const rejectedCount = getStatusCount("REJECTED");
+  const failedCount = getStatusCount("FAILED");
 
-  const rejectedCount = payouts.filter(
-    (payout) => payout.status === "REJECTED"
-  ).length;
+  const currencyTotals = useMemo(() => {
+    return payouts.reduce((totals, payout) => {
+      const currency = payout.currency || "UNKNOWN";
 
-  const failedCount = payouts.filter(
-    (payout) => payout.status === "FAILED"
-  ).length;
+      totals[currency] =
+        (totals[currency] || 0) + Number(payout.amount || 0);
 
-  const currencyTotals = payouts.reduce((totals, payout) => {
-    const currency = payout.currency || "UNKNOWN";
+      return totals;
+    }, {});
+  }, [payouts]);
 
-    totals[currency] =
-      (totals[currency] || 0) + Number(payout.amount || 0);
-
-    return totals;
-  }, {});
-
-  const formatAmount = (amount) => {
-    return Number(amount || 0).toLocaleString("en-IN", {
+  const formatAmount = (amount) =>
+    Number(amount || 0).toLocaleString("en-IN", {
       maximumFractionDigits: 6,
     });
-  };
 
   const formatDate = (date) => {
     if (!date) return "—";
@@ -280,36 +336,37 @@ function Payouts() {
     switch ((status || "").toUpperCase()) {
       case "COMPLETED":
       case "SUCCESS":
-        return "payout-status-success";
+        return "vl-status vl-status-success";
 
       case "REJECTED":
       case "FAILED":
-        return "payout-status-danger";
+        return "vl-status vl-status-danger";
 
       case "PENDING":
-        return "payout-status-pending";
+        return "vl-status vl-status-warning";
 
       default:
-        return "payout-status-default";
+        return "vl-status vl-status-neutral";
     }
   };
 
-  const getPaymentMethodLabel = (value) => {
-    return (
-      PAYMENT_METHODS.find((method) => method.value === value)?.label ||
-      value ||
-      "—"
-    );
-  };
+  const getPaymentMethodLabel = (value) =>
+    PAYMENT_METHODS.find((method) => method.value === value)?.label ||
+    value ||
+    "—";
+
+  const availableBalance = Number(
+    wallet?.balances?.[form.currency] ?? 0
+  );
+
+  const isFrozen = Boolean(wallet?.isFrozen);
 
   return (
     <div className="app-container">
       <Sidebar />
 
       <main className="main-content payouts-page">
-
-        {/* Page Header */}
-        <div className="rewards-header">
+        <header className="rewards-header">
           <div>
             <h1>My Payouts</h1>
             <p>Request and track your wallet payouts.</p>
@@ -320,7 +377,7 @@ function Payouts() {
               type="button"
               className="transaction-refresh-icon"
               onClick={handleRefresh}
-              disabled={loading || walletLoading}
+              disabled={loading || walletLoading || submitting}
               title="Refresh Payouts"
               aria-label="Refresh Payouts"
             >
@@ -333,13 +390,47 @@ function Payouts() {
               </span>
             </button>
 
-            <div className="rewards-icon">₹</div>
+            <div className="rewards-icon" aria-hidden="true">
+              ₹
+            </div>
           </div>
-        </div>
+        </header>
 
-        {/* Summary Cards */}
-        <div className="rewards-summary-grid">
+        {isFrozen && (
+          <div className="vl-alert vl-alert-critical" role="alert">
+            <strong>Important: Wallet Frozen</strong>
+            <span>
+              Your wallet is frozen. New payout requests are disabled.
+              Please contact the administrator for assistance.
+            </span>
+          </div>
+        )}
 
+        {walletError && (
+          <div className="vl-alert vl-alert-error" role="alert">
+            <strong>Wallet Error:</strong>
+            <span>{walletError}</span>
+            <button type="button" onClick={fetchWallet}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {error && (
+          <div className="vl-alert vl-alert-error" role="alert">
+            <strong>Payout Error:</strong>
+            <span>{error}</span>
+          </div>
+        )}
+
+        {success && (
+          <div className="vl-alert vl-alert-success" role="status">
+            <strong>Success:</strong>
+            <span>{success}</span>
+          </div>
+        )}
+
+        <section className="rewards-summary-grid">
           <div className="rewards-summary-card">
             <span className="summary-label">Total Requests</span>
             <h2>{payouts.length}</h2>
@@ -353,35 +444,31 @@ function Payouts() {
               <span className="summary-label">
                 {currency} Requested
               </span>
-
               <h2>{formatAmount(currencyTotals[currency])}</h2>
               <p>Total requested amount</p>
             </div>
           ))}
 
-          <div className="rewards-summary-card">
+          <div className="rewards-summary-card payout-summary-pending">
             <span className="summary-label">Pending</span>
             <h2>{pendingCount}</h2>
             <p>Awaiting processing</p>
           </div>
 
-          <div className="rewards-summary-card">
+          <div className="rewards-summary-card payout-summary-success">
             <span className="summary-label">Completed</span>
             <h2>{completedCount}</h2>
             <p>Successfully processed</p>
           </div>
 
-          <div className="rewards-summary-card">
+          <div className="rewards-summary-card payout-summary-danger">
             <span className="summary-label">Rejected / Failed</span>
             <h2>{rejectedCount + failedCount}</h2>
             <p>Unsuccessful requests</p>
           </div>
+        </section>
 
-        </div>
-
-        {/* New Payout Request Form */}
-        <div className="rewards-history-card payout-form-card">
-
+        <section className="rewards-history-card payout-form-card">
           <div className="rewards-card-header">
             <div>
               <h2>New Payout Request</h2>
@@ -391,7 +478,6 @@ function Payouts() {
 
           <form onSubmit={handleSubmit} className="payout-form">
             <div className="payout-form-grid">
-
               <div className="payout-field">
                 <label htmlFor="payout-currency">Currency</label>
 
@@ -413,10 +499,8 @@ function Payouts() {
                   {walletLoading
                     ? "Loading balance..."
                     : wallet
-                    ? `Available: ${formatAmount(
-                        wallet.balances?.[form.currency] ?? 0
-                      )} ${form.currency}`
-                    : walletError}
+                      ? `Available: ${formatAmount(availableBalance)} ${form.currency}`
+                      : "Balance unavailable"}
                 </small>
               </div>
 
@@ -431,11 +515,7 @@ function Payouts() {
                   onChange={handleChange}
                   min="0.000001"
                   step="any"
-                  max={
-                    wallet
-                      ? wallet.balances?.[form.currency] ?? 0
-                      : undefined
-                  }
+                  max={wallet ? availableBalance : undefined}
                   placeholder="Enter amount"
                   required
                 />
@@ -443,9 +523,7 @@ function Payouts() {
                 <small>
                   Available Balance:{" "}
                   {wallet
-                    ? `${formatAmount(
-                        wallet.balances?.[form.currency] ?? 0
-                      )} ${form.currency}`
+                    ? `${formatAmount(availableBalance)} ${form.currency}`
                     : "Not available"}
                 </small>
               </div>
@@ -519,23 +597,10 @@ function Payouts() {
                 />
 
                 <small>
-                  Use a new unique key for every payout request.
+                  Use a new unique key for every new payout request.
                 </small>
               </div>
-
             </div>
-
-            {walletError && (
-              <p className="rewards-error">{walletError}</p>
-            )}
-
-            {error && (
-              <p className="rewards-error">{error}</p>
-            )}
-
-            {success && (
-              <p className="payout-success">{success}</p>
-            )}
 
             <button
               type="submit"
@@ -544,28 +609,19 @@ function Payouts() {
                 submitting ||
                 walletLoading ||
                 !wallet ||
-                Boolean(wallet.isFrozen)
+                isFrozen
               }
             >
               {submitting
                 ? "Submitting..."
-                : wallet?.isFrozen
-                ? "Wallet Frozen"
-                : "Submit Payout Request"}
+                : isFrozen
+                  ? "Wallet Frozen"
+                  : "Submit Payout Request"}
             </button>
-
-            {wallet?.isFrozen && (
-              <p className="rewards-error">
-                Your wallet is frozen. Please contact the administrator.
-              </p>
-            )}
-
           </form>
-        </div>
+        </section>
 
-        {/* Payout History */}
-        <div className="rewards-history-card">
-
+        <section className="rewards-history-card">
           <div className="rewards-card-header">
             <div>
               <h2>Payout History</h2>
@@ -577,18 +633,19 @@ function Payouts() {
             </span>
           </div>
 
-          {/* Search and Filters */}
           <div className="transactions-toolbar">
             <input
               type="text"
               placeholder="Search reference, payment method or ID..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search payouts"
             />
 
             <select
               value={currencyFilter}
               onChange={(e) => setCurrencyFilter(e.target.value)}
+              aria-label="Filter by currency"
             >
               <option value="ALL">All Currencies</option>
 
@@ -604,6 +661,7 @@ function Payouts() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter by status"
             >
               <option value="ALL">All Statuses</option>
 
@@ -629,23 +687,22 @@ function Payouts() {
             </button>
           </div>
 
-          {loading && (
+          {loading ? (
             <p className="rewards-message">Loading payouts...</p>
-          )}
-
-          {error && !loading && (
-            <p className="rewards-error">{error}</p>
-          )}
-
-          {!loading && !error && filteredPayouts.length === 0 && (
+          ) : error ? (
+            <div className="vl-alert vl-alert-error" role="alert">
+              <span>Payout history could not be loaded.</span>
+              <button type="button" onClick={fetchPayouts}>
+                Retry
+              </button>
+            </div>
+          ) : filteredPayouts.length === 0 ? (
             <div className="rewards-empty">
-              <span>₹</span>
+              <span aria-hidden="true">₹</span>
               <h3>No Payouts Found</h3>
               <p>Try changing your search or filter settings.</p>
             </div>
-          )}
-
-          {!loading && !error && filteredPayouts.length > 0 && (
+          ) : (
             <div className="table-responsive payouts-table-wrapper">
               <table className="transactions-table rewards-table payouts-table">
                 <thead>
@@ -695,7 +752,6 @@ function Payouts() {
                       </td>
 
                       <td>{formatDate(payout.createdAt)}</td>
-
                       <td>{formatDate(payout.processedAt)}</td>
                     </tr>
                   ))}
@@ -703,9 +759,7 @@ function Payouts() {
               </table>
             </div>
           )}
-
-        </div>
-
+        </section>
       </main>
     </div>
   );

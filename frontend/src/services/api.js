@@ -1,27 +1,55 @@
 
-const API_BASE_URL = 'http://localhost:5000/api'
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
 
 export async function apiRequest(endpoint, options = {}) {
-  const token = sessionStorage.getItem('token')
+  const token = sessionStorage.getItem("token");
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token && {
-        Authorization: `Bearer ${token}`,
-      }),
-      ...options.headers,
-    },
-  })
+  const headers = {
+    ...(options.body && { "Content-Type": "application/json" }),
+    ...(token && { Authorization: `Bearer ${token}` }),
+    ...options.headers,
+  };
 
-  const data = await response.json()
+  let response;
 
-  if (!response.ok) {
-    throw new Error(data.message || 'Something went wrong')
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+    });
+  } catch (error) {
+    throw new Error(
+      "Unable to connect to the server. Please check your connection.",
+      { cause: error }
+    );
   }
 
-  return data
+  let data = null;
+
+  try {
+    const responseText = await response.text();
+
+    if (responseText) {
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        data = { message: responseText };
+      }
+    }
+  } catch (error) {
+    throw new Error("Unable to read server response.", {
+      cause: error,
+    });
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      data?.message || `Request failed with status ${response.status}`
+    );
+  }
+
+  return data;
 }
 
-export default API_BASE_URL
+export default API_BASE_URL;

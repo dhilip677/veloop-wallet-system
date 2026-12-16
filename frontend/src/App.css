@@ -2235,3 +2235,753 @@ a {
   background: #e2e8f0;
   color: #475569;
 }
+
+/* =====================================
+   VELOOP PREMIUM DESIGN SYSTEM
+===================================== */
+
+:root {
+  --vl-ink: #171B2E;
+  --vl-red: #D92D4B;
+  --vl-red-dark: #B4233D;
+  --vl-red-light: #FCE8EC;
+
+  --vl-teal: #287F78;
+  --vl-teal-dark: #216B64;
+  --vl-teal-light: #E3F3EF;
+
+  --vl-brass: #D8B98C;
+
+  --vl-bg: #F4F3F0;
+  --vl-surface: #FFFFFF;
+  --vl-border: #E7E5E1;
+
+  --vl-text: #24283A;
+  --vl-muted: #777D8D;
+
+  --vl-shadow:
+    0 8px 28px rgba(23, 27, 46, 0.06);
+
+  --vl-radius: 14px;
+}
+
+/* Premium page background */
+
+.app-container {
+  background: var(--vl-bg);
+}
+
+.main-content {
+  color: var(--vl-text);
+}
+
+/* Reusable critical alerts */
+
+.vl-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px 17px;
+  margin-bottom: 18px;
+  border-radius: 11px;
+  font-size: 13px;
+  line-height: 1.6;
+  border: 1px solid transparent;
+}
+
+.vl-alert-error,
+.vl-alert-critical {
+  background: var(--vl-red-light);
+  color: var(--vl-red-dark);
+  border-color: #F3B7C3;
+}
+
+.vl-alert-warning {
+  background: #FFF3E2;
+  color: #96500B;
+  border-color: #F3D4A8;
+}
+
+.vl-alert-success {
+  background: var(--vl-teal-light);
+  color: var(--vl-teal-dark);
+  border-color: #B8DDD4;
+}
+
+.vl-alert-info {
+  background: #EAF0FA;
+  color: #315A91;
+  border-color: #C8D7EF;
+}
+
+/* Important dashboard cards */
+
+.vl-card-critical {
+  border: 1px solid #F0B6C1;
+  background: linear-gradient(
+    135deg,
+    #FFFFFF,
+    #FFF0F2
+  );
+}
+
+.vl-card-critical h2,
+.vl-card-critical .vl-value {
+  color: var(--vl-red);
+}
+
+/* Status labels */
+
+.vl-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.vl-status-danger {
+  color: var(--vl-red-dark);
+  background: var(--vl-red-light);
+}
+
+.vl-status-success {
+  color: var(--vl-teal-dark);
+  background: var(--vl-teal-light);
+}
+
+.vl-status-warning {
+  color: #96500B;
+  background: #FFF3E2;
+}
+
+.vl-status-neutral {
+  color: #596174;
+  background: #ECEEF2;
+}
+
+/* Consistent focus accessibility */
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 3px solid rgba(40, 127, 120, 0.35);
+  outline-offset: 3px;
+}
+
+/* Responsive alert spacing */
+
+@media (max-width: 600px) {
+  .vl-alert {
+    padding: 12px;
+    font-size: 12px;
+  }
+}
+
+/* =====================================
+   VELOOP DASHBOARD STATUS COLORS
+===================================== */
+
+.vl-stat-value {
+  color: var(--vl-ink);
+}
+
+.vl-stat-danger {
+  color: var(--vl-red) !important;
+}
+
+.vl-stat-success {
+  color: var(--vl-teal) !important;
+}
+
+.vl-stat-warning {
+  color: #96500B !important;
+}
+
+.vl-card-critical {
+  border: 1px solid #F0B6C1 !important;
+  background: linear-gradient(135deg, #FFFFFF, #FFF0F2) !important;
+}
+
+.vl-card-critical h3 {
+  color: var(--vl-red-dark);
+}
+
+.vl-status {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.vl-status-danger {
+  color: var(--vl-red-dark);
+  background: var(--vl-red-light);
+}
+
+.vl-status-success {
+  color: var(--vl-teal-dark);
+  background: var(--vl-teal-light);
+}
+/* Wallet status alignment */
+
+.wallet-status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.wallet-status-row > span:first-child {
+  color: var(--vl-muted);
+  font-size: 13px;
+}
+
+/* =====================================
+   VELOOP TRANSACTION DESIGN
+===================================== */
+
+.transaction-panel {
+  border-radius: var(--vl-radius);
+  box-shadow: var(--vl-shadow);
+}
+
+.transaction-panel .panel-header h2 {
+  color: var(--vl-ink);
+}
+
+.transaction-panel .credit-amount {
+  color: var(--vl-teal-dark);
+  font-weight: 700;
+}
+
+.transaction-panel .debit-amount {
+  color: var(--vl-red-dark);
+  font-weight: 700;
+}
+
+.transaction-panel .transaction-id {
+  color: var(--vl-muted);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.transaction-panel .vl-status {
+  white-space: nowrap;
+}
+
+.transaction-panel .vl-alert {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.transaction-panel .vl-alert button {
+  margin-left: auto;
+}
+
+.transaction-refresh-icon:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* =====================================
+   VELOOP REWARDS DESIGN
+===================================== */
+
+.rewards-history-card {
+  border-radius: var(--vl-radius);
+  box-shadow: var(--vl-shadow);
+}
+
+.rewards-card-header h2 {
+  color: var(--vl-ink);
+}
+
+.rewards-summary-card {
+  border-radius: var(--vl-radius);
+  box-shadow: var(--vl-shadow);
+  border: 1px solid var(--vl-border);
+}
+
+.rewards-summary-card h2 {
+  color: var(--vl-teal-dark);
+}
+
+.rewards-table .reward-amount {
+  color: var(--vl-teal-dark);
+  font-weight: 700;
+}
+
+.rewards-table .transaction-id {
+  color: var(--vl-muted);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.rewards-history-card .vl-alert {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.rewards-history-card .vl-alert button {
+  margin-left: auto;
+}
+
+/* =====================================
+   VELOOP PAYOUTS - PREMIUM DESIGN
+===================================== */
+
+.payouts-page .rewards-history-card {
+  border-radius: var(--vl-radius);
+  box-shadow: var(--vl-shadow);
+}
+
+.payouts-page .rewards-card-header h2 {
+  color: var(--vl-ink);
+}
+
+.payouts-page .rewards-summary-card {
+  border: 1px solid var(--vl-border);
+  border-radius: var(--vl-radius);
+  box-shadow: var(--vl-shadow);
+}
+
+.payouts-page .payout-summary-pending h2 {
+  color: #96500B;
+}
+
+.payouts-page .payout-summary-success h2 {
+  color: var(--vl-teal-dark);
+}
+
+.payouts-page .payout-summary-danger h2 {
+  color: var(--vl-red-dark);
+}
+
+.payouts-page .payout-form-card {
+  margin-bottom: 24px;
+}
+
+.payouts-page .payout-field input:focus,
+.payouts-page .payout-field select:focus {
+  border-color: var(--vl-teal);
+}
+
+.payouts-page .payout-submit-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.payouts-page .reward-amount {
+  color: var(--vl-ink);
+  font-weight: 700;
+}
+
+.payouts-page .payout-reference {
+  color: var(--vl-muted);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.payouts-page .payout-failure-reason {
+  color: var(--vl-red-dark);
+  font-size: 12px;
+  max-width: 220px;
+  overflow-wrap: anywhere;
+}
+
+.payouts-page .vl-alert {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.payouts-page .vl-alert button {
+  margin-left: auto;
+}
+
+@media (max-width: 600px) {
+  .payouts-page .rewards-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .payouts-page .payout-header-actions {
+    gap: 8px;
+  }
+
+  .payouts-page .payout-failure-reason {
+    min-width: 140px;
+  }
+}
+
+
+/* =====================================
+   VELOOP PROFILE - PREMIUM DESIGN
+===================================== */
+
+.profile-page .content-card {
+  border-radius: var(--vl-radius);
+  box-shadow: var(--vl-shadow);
+  border: 1px solid var(--vl-border);
+}
+
+.profile-page .section-header h2,
+.profile-page .content-card h2 {
+  color: var(--vl-ink);
+}
+
+.profile-page .section-header p {
+  color: var(--vl-muted);
+}
+
+.profile-details {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 24px 0;
+  flex-wrap: wrap;
+}
+
+.profile-avatar {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--vl-ink);
+  color: #FFFFFF;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.profile-user-info h3 {
+  color: var(--vl-ink);
+  margin-bottom: 5px;
+}
+
+.profile-user-info p {
+  color: var(--vl-muted);
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.profile-role {
+  display: inline-block;
+  padding: 5px 11px;
+  border-radius: 20px;
+  background: var(--vl-teal-light);
+  color: var(--vl-teal-dark);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.profile-form .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.profile-form label {
+  color: var(--vl-ink);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.profile-form input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--vl-border);
+  border-radius: 9px;
+  padding: 12px 14px;
+  color: var(--vl-text);
+  background: #FFFFFF;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.profile-form input:focus {
+  outline: none;
+  border-color: var(--vl-teal);
+  box-shadow: 0 0 0 3px rgba(40, 127, 120, 0.12);
+}
+
+.profile-form input[readonly] {
+  background: #F0F1F3;
+  color: var(--vl-muted);
+  cursor: not-allowed;
+}
+
+.profile-form small {
+  color: var(--vl-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.profile-form button,
+.profile-empty-state button {
+  align-self: flex-start;
+  padding: 11px 20px;
+  border: none;
+  border-radius: 9px;
+  background: var(--vl-ink);
+  color: #FFFFFF;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+
+.profile-form button:hover,
+.profile-empty-state button:hover {
+  background: var(--vl-teal-dark);
+}
+
+.profile-form button:disabled,
+.profile-empty-state button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.profile-password-card,
+.profile-account-card {
+  margin-top: 24px;
+}
+
+.profile-account-role {
+  color: var(--vl-ink);
+  font-weight: 600;
+}
+
+.profile-page .account-info {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profile-page .account-info p {
+  color: var(--vl-text);
+  overflow-wrap: anywhere;
+}
+
+.profile-page .account-info strong {
+  color: var(--vl-ink);
+}
+
+.profile-loading,
+.profile-empty-state {
+  padding: 24px;
+}
+
+.profile-empty-state p {
+  color: var(--vl-muted);
+  margin: 10px 0 18px;
+}
+
+@media (max-width: 600px) {
+  .profile-page .content-card {
+    padding: 16px;
+  }
+
+  .profile-details {
+    gap: 12px;
+  }
+
+  .profile-avatar {
+    width: 52px;
+    height: 52px;
+    min-width: 52px;
+    font-size: 22px;
+  }
+
+  .profile-form button,
+  .profile-empty-state button {
+    width: 100%;
+  }
+}
+
+
+/* =====================================
+   VELOOP PERMANENT LEFT SIDEBAR
+===================================== */
+
+.app-container {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* Permanent Sidebar */
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  width: 260px;
+  height: 100vh;
+  height: 100dvh;
+  padding: 25px 20px;
+  background: var(--vl-ink);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  transform: none;
+  visibility: visible;
+  box-shadow: 5px 0 25px rgba(0, 0, 0, 0.12);
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 35px;
+}
+
+.sidebar .brand {
+  margin: 0;
+  padding: 0;
+  font-size: 28px;
+  color: #ffffff;
+}
+
+.sidebar .brand span {
+  color: var(--vl-red);
+}
+
+.sidebar .menu-title {
+  display: block;
+  padding: 0 12px;
+  margin-bottom: 14px;
+  color: #8993a8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.sidebar .sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar .nav-link {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 13px 14px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #b4bdcc;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.sidebar .nav-link > span {
+  width: 20px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 17px;
+}
+
+.sidebar .nav-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.sidebar .nav-link.active {
+  background: rgba(40, 127, 120, 0.25);
+  color: #55d6b9;
+  font-weight: 600;
+}
+
+.sidebar-section-divider {
+  margin: 18px 12px 8px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  color: #8993a8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+}
+
+.sidebar .logout-link {
+  margin-top: 12px;
+  color: #ff9baa;
+}
+
+.sidebar .logout-link:hover {
+  background: rgba(217, 45, 75, 0.15);
+  color: #ff7188;
+}
+
+.sidebar .sidebar-bottom {
+  display: block;
+  margin-top: auto;
+  padding: 22px 12px 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.sidebar .sidebar-bottom p {
+  color: #ffffff;
+  font-size: 13px;
+  margin-bottom: 7px;
+}
+
+.sidebar .sidebar-bottom small {
+  color: #8993a8;
+  font-size: 11px;
+}
+
+/* Right-side page content */
+.main-content {
+  margin-left: 260px;
+  width: calc(100% - 260px);
+  min-width: 0;
+  min-height: 100vh;
+}
+
+/* Remove old menu button spacing */
+.main-content .topbar {
+  padding-left: 0;
+}
+
+/* Responsive layout */
+@media (max-width: 700px) {
+  .sidebar {
+    width: 210px;
+    padding: 20px 13px;
+  }
+
+  .main-content {
+    margin-left: 210px;
+    width: calc(100% - 210px);
+  }
+
+  .sidebar .nav-link {
+    padding: 11px 9px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar .nav-link {
+    transition: none;
+  }
+}

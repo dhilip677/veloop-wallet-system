@@ -18,30 +18,75 @@ function Profile() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // Fetch Profile
   const loadProfile = async () => {
     try {
       setLoading(true);
       setError("");
+      setSuccess("");
 
       const response = await apiRequest("/users/profile");
+      const user = response?.data?.user;
 
-      setProfile(response.data.user);
-      setName(response.data.user.name);
+      if (!user) {
+        throw new Error("Profile information is unavailable.");
+      }
+
+      setProfile(user);
+      setName(user.name || "");
     } catch (err) {
-      setError(err.message || "Unable to load profile");
+      setError(err.message || "Unable to load profile.");
+      setProfile(null);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadProfile();
+    let cancelled = false;
+
+    const fetchProfile = async () => {
+      try {
+        const response = await apiRequest("/users/profile");
+        const user = response?.data?.user;
+
+        if (!user) {
+          throw new Error("Profile information is unavailable.");
+        }
+
+        if (cancelled) return;
+
+        setProfile(user);
+        setName(user.name || "");
+        setError("");
+        setSuccess("");
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || "Unable to load profile.");
+          setProfile(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchProfile();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Update Profile
   const handleProfileUpdate = async (e) => {
     e.preventDefault();
+
+    const trimmedName = name.trim();
+
+    if (trimmedName.length < 2) {
+      setError("Name must contain at least 2 characters.");
+      return;
+    }
 
     try {
       setSaving(true);
@@ -50,21 +95,28 @@ function Profile() {
 
       const response = await apiRequest("/users/profile", {
         method: "PATCH",
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({
+          name: trimmedName,
+        }),
       });
 
-      setProfile(response.data.user);
-      setName(response.data.user.name);
+      const updatedUser = response?.data?.user;
+
+      if (!updatedUser) {
+        throw new Error("Unable to retrieve updated profile.");
+      }
+
+      setProfile(updatedUser);
+      setName(updatedUser.name || trimmedName);
 
       setSuccess("Profile updated successfully.");
     } catch (err) {
-      setError(err.message || "Unable to update profile");
+      setError(err.message || "Unable to update profile.");
     } finally {
       setSaving(false);
     }
   };
 
-  // Change Password
   const handlePasswordChange = async (e) => {
     e.preventDefault();
 
@@ -81,6 +133,20 @@ function Profile() {
       return;
     }
 
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      setError("Password must contain between 8 and 72 characters.");
+      return;
+    }
+
+    const passwordPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/;
+
+    if (!passwordPattern.test(newPassword)) {
+      setError(
+        "Password must include uppercase, lowercase and at least one number."
+      );
+      return;
+    }
+
     try {
       setChangingPassword(true);
 
@@ -93,27 +159,28 @@ function Profile() {
       });
 
       setSuccess(
-        response.message || "Password changed successfully."
+        response?.message || "Password changed successfully."
       );
 
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
     } catch (err) {
-      setError(err.message || "Unable to change password");
+      setError(err.message || "Unable to change password.");
     } finally {
       setChangingPassword(false);
     }
   };
 
-  // Loading State
   if (loading) {
     return (
       <div className="app-container">
         <Sidebar />
 
         <main className="main-content profile-page">
-          <p>Loading profile...</p>
+          <div className="content-card profile-loading">
+            <p>Loading profile...</p>
+          </div>
         </main>
       </div>
     );
@@ -124,8 +191,6 @@ function Profile() {
       <Sidebar />
 
       <main className="main-content profile-page">
-
-        {/* Page Header */}
         <div className="page-header">
           <h1>My Profile</h1>
           <p>
@@ -133,33 +198,37 @@ function Profile() {
           </p>
         </div>
 
-        {/* Success and Error Messages */}
         {error && (
-          <div className="alert alert-error">
-            {error}
+          <div className="vl-alert vl-alert-error" role="alert">
+            <span>{error}</span>
           </div>
         )}
 
         {success && (
-          <div className="alert alert-success">
-            {success}
+          <div className="vl-alert vl-alert-success" role="status">
+            <span>{success}</span>
           </div>
         )}
 
         {!profile ? (
-          <div className="content-card">
-            <p>Profile information is unavailable.</p>
+          <div className="content-card profile-empty-state">
+            <h2>Profile Unavailable</h2>
+            <p>
+              We could not load your profile information.
+              Please try again.
+            </p>
 
-            <button onClick={loadProfile}>
-              Retry
+            <button
+              type="button"
+              onClick={loadProfile}
+              disabled={loading}
+            >
+              {loading ? "Loading..." : "Retry"}
             </button>
           </div>
         ) : (
           <>
-
-            {/* Personal Information */}
             <section className="content-card profile-card">
-
               <div className="section-header">
                 <div>
                   <h2>Personal Information</h2>
@@ -170,12 +239,11 @@ function Profile() {
               </div>
 
               <div className="profile-details">
-
                 <div className="profile-avatar">
-                  {profile.name?.charAt(0).toUpperCase()}
+                  {profile.name?.charAt(0)?.toUpperCase() || "U"}
                 </div>
 
-                <div>
+                <div className="profile-user-info">
                   <h3>{profile.name}</h3>
                   <p>{profile.email}</p>
 
@@ -183,14 +251,12 @@ function Profile() {
                     {profile.role}
                   </span>
                 </div>
-
               </div>
 
               <form
                 onSubmit={handleProfileUpdate}
                 className="profile-form"
               >
-
                 <div className="form-group">
                   <label htmlFor="profile-name">
                     Full Name
@@ -203,6 +269,7 @@ function Profile() {
                     onChange={(e) => setName(e.target.value)}
                     minLength={2}
                     maxLength={100}
+                    autoComplete="name"
                     required
                   />
                 </div>
@@ -215,9 +282,13 @@ function Profile() {
                   <input
                     id="profile-email"
                     type="email"
-                    value={profile.email}
+                    value={profile.email || ""}
                     readOnly
                   />
+
+                  <small>
+                    Your registered email address cannot be changed here.
+                  </small>
                 </div>
 
                 <button
@@ -226,14 +297,10 @@ function Profile() {
                 >
                   {saving ? "Saving..." : "Update Profile"}
                 </button>
-
               </form>
-
             </section>
 
-            {/* Change Password */}
-            <section className="content-card">
-
+            <section className="content-card profile-password-card">
               <div className="section-header">
                 <div>
                   <h2>Change Password</h2>
@@ -247,7 +314,6 @@ function Profile() {
                 onSubmit={handlePasswordChange}
                 className="profile-form"
               >
-
                 <div className="form-group">
                   <label htmlFor="current-password">
                     Current Password
@@ -302,56 +368,71 @@ function Profile() {
                     onChange={(e) =>
                       setConfirmPassword(e.target.value)
                     }
-                    autoComplete="new-password"
+                    minLength={8}
                     maxLength={72}
+                    autoComplete="new-password"
                     required
                   />
                 </div>
 
                 <button
                   type="submit"
-                  disabled={changingPassword}
+                  disabled={
+                    changingPassword ||
+                    !currentPassword ||
+                    !newPassword ||
+                    !confirmPassword
+                  }
                 >
                   {changingPassword
                     ? "Changing..."
                     : "Change Password"}
                 </button>
-
               </form>
-
             </section>
 
-            {/* Account Information */}
-            <section className="content-card">
-
-              <h2>Account Information</h2>
+            <section className="content-card profile-account-card">
+              <div className="section-header">
+                <div>
+                  <h2>Account Information</h2>
+                  <p>
+                    Your account status and registration details.
+                  </p>
+                </div>
+              </div>
 
               <div className="account-info">
-
                 <p>
                   <strong>Account Status:</strong>{" "}
-                  {profile.isActive ? "Active" : "Inactive"}
+                  <span
+                    className={`vl-status ${
+                      profile.isActive
+                        ? "vl-status-success"
+                        : "vl-status-danger"
+                    }`}
+                  >
+                    {profile.isActive ? "Active" : "Inactive"}
+                  </span>
                 </p>
 
                 <p>
                   <strong>Account Role:</strong>{" "}
-                  {profile.role}
+                  <span className="profile-account-role">
+                    {profile.role || "Not available"}
+                  </span>
                 </p>
 
                 <p>
                   <strong>Account Created:</strong>{" "}
-                  {profile.createdAt
-                    ? new Date(profile.createdAt).toLocaleDateString()
+                  {profile.createdAt &&
+                  !Number.isNaN(new Date(profile.createdAt).getTime())
+                    ? new Date(profile.createdAt).toLocaleDateString("en-IN")
                     : "Not available"}
                 </p>
-
               </div>
-
             </section>
-
           </>
         )}
-
       </main>
     </div>
   );

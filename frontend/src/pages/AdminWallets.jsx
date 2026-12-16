@@ -23,15 +23,13 @@ function AdminWallets() {
 
   const fetchWallets = async (page = 1) => {
     try {
-      setLoading(true);
-      setError("");
-
       const response = await apiRequest(
         `/admin/wallets?page=${page}&limit=10`
       );
 
       setWallets(response.data.wallets || []);
       setPagination(response.data.pagination);
+      setError("");
     } catch (err) {
       setError(err.message || "Unable to load wallets");
     } finally {
@@ -40,8 +38,41 @@ function AdminWallets() {
   };
 
   useEffect(() => {
-    fetchWallets(1);
+    let cancelled = false;
+
+    const loadInitialWallets = async () => {
+      try {
+        const response = await apiRequest(
+          "/admin/wallets?page=1&limit=10"
+        );
+
+        if (cancelled) return;
+
+        setWallets(response.data.wallets || []);
+        setPagination(response.data.pagination);
+        setError("");
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || "Unable to load wallets");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadInitialWallets();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  const loadWallets = (page) => {
+    setLoading(true);
+    fetchWallets(page);
+  };
 
   const activeCount = wallets.filter(
     (wallet) => !wallet.isFrozen
@@ -76,12 +107,14 @@ function AdminWallets() {
         }
       );
 
-      setSuccess(response.message || "Wallet status updated successfully.");
+      setSuccess(
+        response.message || "Wallet status updated successfully."
+      );
 
       setActionWallet(null);
       setReason("");
 
-      await fetchWallets(pagination.page);
+      loadWallets(pagination.page);
     } catch (err) {
       setError(err.message || "Wallet action failed");
     } finally {
@@ -100,18 +133,26 @@ function AdminWallets() {
             <h1>Wallet Management</h1>
             <p>Monitor user wallets and manage wallet access.</p>
           </div>
+
           <button
             className="wallet-refresh-btn"
-            onClick={() => fetchWallets(pagination.page)}
+            onClick={() => loadWallets(pagination.page)}
             disabled={loading}
           >
             ↻ Refresh
           </button>
         </div>
 
-        {error && <div className="wallet-alert wallet-alert-error">{error}</div>}
+        {error && (
+          <div className="wallet-alert wallet-alert-error">
+            {error}
+          </div>
+        )}
+
         {success && (
-          <div className="wallet-alert wallet-alert-success">{success}</div>
+          <div className="wallet-alert wallet-alert-success">
+            {success}
+          </div>
         )}
 
         <div className="wallet-admin-stats">
@@ -140,13 +181,18 @@ function AdminWallets() {
               <h2>All User Wallets</h2>
               <p>Review balances and manage wallet status.</p>
             </div>
+
             <span>{pagination.total} wallets</span>
           </div>
 
           {loading ? (
-            <div className="wallet-admin-message">Loading wallets...</div>
+            <div className="wallet-admin-message">
+              Loading wallets...
+            </div>
           ) : wallets.length === 0 ? (
-            <div className="wallet-admin-message">No wallets found.</div>
+            <div className="wallet-admin-message">
+              No wallets found.
+            </div>
           ) : (
             <div className="wallet-admin-table-wrapper">
               <table className="wallet-admin-table">
@@ -154,9 +200,11 @@ function AdminWallets() {
                   <tr>
                     <th>User</th>
                     <th>Email</th>
+
                     {CURRENCIES.map((currency) => (
                       <th key={currency}>{currency}</th>
                     ))}
+
                     <th>Status</th>
                     <th>Action</th>
                   </tr>
@@ -166,7 +214,10 @@ function AdminWallets() {
                   {wallets.map((wallet) => (
                     <tr key={wallet._id}>
                       <td>
-                        <strong>{wallet.user?.name || "Unknown"}</strong>
+                        <strong>
+                          {wallet.user?.name || "Unknown"}
+                        </strong>
+
                         <small className="wallet-user-role">
                           {wallet.user?.role || "USER"}
                         </small>
@@ -222,7 +273,7 @@ function AdminWallets() {
             <div>
               <button
                 disabled={pagination.page <= 1 || loading}
-                onClick={() => fetchWallets(pagination.page - 1)}
+                onClick={() => loadWallets(pagination.page - 1)}
               >
                 Previous
               </button>
@@ -231,7 +282,7 @@ function AdminWallets() {
                 disabled={
                   pagination.page >= pagination.totalPages || loading
                 }
-                onClick={() => fetchWallets(pagination.page + 1)}
+                onClick={() => loadWallets(pagination.page + 1)}
               >
                 Next
               </button>
@@ -243,11 +294,16 @@ function AdminWallets() {
           <div className="wallet-modal-overlay">
             <div className="wallet-action-modal">
               <h2>
-                {actionWallet.isFrozen ? "Unfreeze Wallet" : "Freeze Wallet"}
+                {actionWallet.isFrozen
+                  ? "Unfreeze Wallet"
+                  : "Freeze Wallet"}
               </h2>
 
               <p>
-                User: <strong>{actionWallet.user?.name || "Unknown"}</strong>
+                User:{" "}
+                <strong>
+                  {actionWallet.user?.name || "Unknown"}
+                </strong>
               </p>
 
               <label htmlFor="wallet-reason">Reason</label>
@@ -276,7 +332,9 @@ function AdminWallets() {
                 <button
                   className="wallet-confirm-btn"
                   onClick={handleWalletAction}
-                  disabled={submitting || reason.trim().length < 5}
+                  disabled={
+                    submitting || reason.trim().length < 5
+                  }
                 >
                   {submitting
                     ? "Processing..."

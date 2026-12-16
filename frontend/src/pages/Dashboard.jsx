@@ -20,75 +20,118 @@ function Dashboard() {
   const [recentActivities, setRecentActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadCount, setReloadCount] = useState(0);
 
   const isAdmin = user?.role?.toUpperCase() === "ADMIN";
 
-  const fetchDashboard = async () => {
-    try {
-      setLoading(true);
-      setError("");
+  useEffect(() => {
+    let cancelled = false;
 
+    const loadDashboard = async () => {
       const token = sessionStorage.getItem("token");
 
       if (!token) {
-        navigate("/login");
+        navigate("/login", { replace: true });
         return;
       }
 
-      const endpoint = isAdmin
-        ? "/admin/dashboard"
-        : "/wallet/summary";
+      try {
+        const endpoint = isAdmin
+          ? "/admin/dashboard"
+          : "/wallet/summary";
 
-      const response = await apiRequest(endpoint);
+        const response = await apiRequest(endpoint);
 
-      setDashboardData(
-        isAdmin ? response.data.statistics : response.data
-      );
+        const data = isAdmin
+          ? response?.data?.statistics
+          : response?.data;
 
-      if (isAdmin) {
-        try {
-          const activityResponse = await apiRequest(
-            "/audit-logs?page=1&limit=5"
-          );
+        if (!data) {
+          throw new Error("Invalid dashboard response.");
+        }
 
-          setRecentActivities(
-            activityResponse.data.logs || []
-          );
-        } catch (activityError) {
-          console.error(
-            "Unable to load recent activities:",
-            activityError
-          );
+        if (cancelled) return;
+
+        setDashboardData(data);
+        setError("");
+
+        if (isAdmin) {
+          try {
+            const activityResponse = await apiRequest(
+              "/audit-logs?page=1&limit=5"
+            );
+
+            if (!cancelled) {
+              setRecentActivities(
+                activityResponse?.data?.logs || []
+              );
+            }
+          } catch (activityError) {
+            console.error(
+              "Unable to load recent activities:",
+              activityError
+            );
+
+            if (!cancelled) {
+              setRecentActivities([]);
+            }
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || "Unable to load dashboard.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
         }
       }
-    } catch (err) {
-      setError(err.message || "Unable to load dashboard.");
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
 
-  useEffect(() => {
-    fetchDashboard();
-  }, []);
+    loadDashboard();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, navigate, reloadCount]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError("");
+    setReloadCount((previous) => previous + 1);
+  };
 
   const formatNumber = (value) =>
     Number(value || 0).toLocaleString("en-IN");
 
-  const getActivityClass = (action) => {
-    if (action.includes("UNFROZEN")) {
+  const getActivityClass = (action = "") => {
+    const normalizedAction = String(action).toUpperCase();
+
+    if (normalizedAction.includes("UNFROZEN")) {
       return "audit-status-success";
     }
 
     if (
-      action.includes("FROZEN") ||
-      action.includes("REJECTED")
+      normalizedAction.includes("FROZEN") ||
+      normalizedAction.includes("REJECTED")
     ) {
       return "audit-status-danger";
     }
 
     return "audit-status-info";
   };
+
+  const frozenWallets = Number(
+    dashboardData?.wallets?.frozen || 0
+  );
+
+  const rejectedPayouts = Number(
+    dashboardData?.payouts?.rejected || 0
+  );
+
+  const pendingPayouts = Number(
+    dashboardData?.payouts?.pending || 0
+  );
 
   if (loading) {
     return (
@@ -97,6 +140,7 @@ function Dashboard() {
 
         <main className="main-content">
           <h2>Loading Dashboard...</h2>
+          <p>Please wait while your dashboard loads.</p>
         </main>
       </div>
     );
@@ -108,10 +152,19 @@ function Dashboard() {
         <Sidebar />
 
         <main className="main-content">
-          <h2>Dashboard</h2>
-          <p>{error}</p>
+          <div className="topbar">
+            <div>
+              <h1>Dashboard</h1>
+              <p>Unable to retrieve dashboard information.</p>
+            </div>
+          </div>
 
-          <button onClick={fetchDashboard}>
+          <div className="vl-alert vl-alert-error" role="alert">
+            <strong>Dashboard Error:</strong>
+            <span>{error}</span>
+          </div>
+
+          <button onClick={handleRetry}>
             Retry
           </button>
         </main>
@@ -124,7 +177,6 @@ function Dashboard() {
       <Sidebar />
 
       <main className="main-content">
-
         {/* Dashboard Header */}
         <div className="topbar">
           <div>
@@ -141,14 +193,51 @@ function Dashboard() {
 
         {isAdmin ? (
           <>
+            {/* Critical Platform Alerts */}
+            {frozenWallets > 0 && (
+              <div
+                className="vl-alert vl-alert-critical"
+                role="alert"
+              >
+                <strong>Critical Alert:</strong>
+                <span>
+                  {formatNumber(frozenWallets)} wallet(s) are currently frozen.
+                  Please review wallet activity.
+                </span>
+              </div>
+            )}
+
+            {rejectedPayouts > 0 && (
+              <div
+                className="vl-alert vl-alert-error"
+                role="status"
+              >
+                <strong>Rejected Payouts:</strong>
+                <span>
+                  {formatNumber(rejectedPayouts)} payout(s) have been rejected.
+                </span>
+              </div>
+            )}
+
+            {pendingPayouts > 0 && (
+              <div
+                className="vl-alert vl-alert-warning"
+                role="status"
+              >
+                <strong>Pending Payouts:</strong>
+                <span>
+                  {formatNumber(pendingPayouts)} payout(s) are waiting for processing.
+                </span>
+              </div>
+            )}
+
             {/* Admin Platform Overview */}
             <h2>Platform Overview</h2>
 
             <div className="stats-grid">
-
               <div className="stat-card">
                 <h3>Total Users</h3>
-                <h2 className="dashboard-stat-blue">
+                <h2 className="vl-stat-value">
                   {formatNumber(dashboardData?.users?.total)}
                 </h2>
                 <p>
@@ -158,7 +247,7 @@ function Dashboard() {
 
               <div className="stat-card">
                 <h3>Total Wallets</h3>
-                <h2 className="dashboard-stat-green">
+                <h2 className="vl-stat-value vl-stat-success">
                   {formatNumber(dashboardData?.wallets?.total)}
                 </h2>
                 <p>
@@ -166,48 +255,47 @@ function Dashboard() {
                 </p>
               </div>
 
-              <div className="stat-card">
+              <div className={`stat-card ${frozenWallets > 0 ? "vl-card-critical" : ""}`}>
                 <h3>Frozen Wallets</h3>
-                <h2 className="dashboard-stat-red">
-                  {formatNumber(dashboardData?.wallets?.frozen)}
+                <h2 className="vl-stat-value vl-stat-danger">
+                  {formatNumber(frozenWallets)}
                 </h2>
               </div>
 
               <div className="stat-card">
                 <h3>Total Transactions</h3>
-                <h2 className="dashboard-stat-orange">
+                <h2 className="vl-stat-value">
                   {formatNumber(dashboardData?.transactions?.total)}
                 </h2>
               </div>
 
               <div className="stat-card">
                 <h3>Total Payouts</h3>
-                <h2 className="dashboard-stat-purple">
+                <h2 className="vl-stat-value">
                   {formatNumber(dashboardData?.payouts?.total)}
                 </h2>
               </div>
 
               <div className="stat-card">
                 <h3>Pending Payouts</h3>
-                <h2 className="dashboard-stat-cyan">
-                  {formatNumber(dashboardData?.payouts?.pending)}
+                <h2 className="vl-stat-value vl-stat-warning">
+                  {formatNumber(pendingPayouts)}
                 </h2>
               </div>
 
               <div className="stat-card">
                 <h3>Completed Payouts</h3>
-                <h2 className="dashboard-stat-green">
+                <h2 className="vl-stat-value vl-stat-success">
                   {formatNumber(dashboardData?.payouts?.completed)}
                 </h2>
               </div>
 
-              <div className="stat-card">
+              <div className={`stat-card ${rejectedPayouts > 0 ? "vl-card-critical" : ""}`}>
                 <h3>Rejected Payouts</h3>
-                <h2 className="dashboard-stat-rose">
-                  {formatNumber(dashboardData?.payouts?.rejected)}
+                <h2 className="vl-stat-value vl-stat-danger">
+                  {formatNumber(rejectedPayouts)}
                 </h2>
               </div>
-
             </div>
 
             {/* Recent Activities */}
@@ -227,17 +315,17 @@ function Dashboard() {
                     >
                       <div>
                         <strong>
-                          {activity.action.replaceAll("_", " ")}
+                          {String(activity.action || "Activity").replaceAll("_", " ")}
                         </strong>
 
                         <p>
                           {activity.actor?.name || "System"} ·{" "}
-                          {new Date(
-                            activity.createdAt
-                          ).toLocaleString("en-IN", {
-                            dateStyle: "medium",
-                            timeStyle: "short",
-                          })}
+                          {activity.createdAt
+                            ? new Date(activity.createdAt).toLocaleString("en-IN", {
+                                dateStyle: "medium",
+                                timeStyle: "short",
+                              })
+                            : "Date unavailable"}
                         </p>
 
                         <p>
@@ -250,7 +338,7 @@ function Dashboard() {
                           activity.action
                         )}`}
                       >
-                        {activity.entityType}
+                        {activity.entityType || "Activity"}
                       </span>
                     </div>
                   ))}
@@ -262,22 +350,15 @@ function Dashboard() {
 
             {/* Platform Balances and User Statistics */}
             <div className="content-grid">
-
               <section className="panel">
                 <h2>Platform Wallet Balances</h2>
 
                 {Object.entries(
                   dashboardData?.wallets?.balances || {}
                 ).map(([currency, amount]) => (
-                  <div
-                    className="balance-item"
-                    key={currency}
-                  >
+                  <div className="balance-item" key={currency}>
                     <span>{currency}</span>
-
-                    <strong>
-                      {formatNumber(amount)}
-                    </strong>
+                    <strong>{formatNumber(amount)}</strong>
                   </div>
                 ))}
               </section>
@@ -287,7 +368,6 @@ function Dashboard() {
 
                 <div className="balance-item">
                   <span>Active Users</span>
-
                   <strong>
                     {formatNumber(dashboardData?.users?.active)}
                   </strong>
@@ -295,13 +375,11 @@ function Dashboard() {
 
                 <div className="balance-item">
                   <span>Inactive Users</span>
-
                   <strong>
                     {formatNumber(dashboardData?.users?.inactive)}
                   </strong>
                 </div>
               </section>
-
             </div>
           </>
         ) : (
@@ -309,12 +387,22 @@ function Dashboard() {
             {/* User Dashboard */}
             <h2>Welcome to VELoop Wallet</h2>
 
-            <div className="stats-grid">
+            {dashboardData?.wallet?.isFrozen && (
+              <div
+                className="vl-alert vl-alert-critical"
+                role="alert"
+              >
+                <strong>Wallet Restricted:</strong>
+                <span>
+                  Your wallet is currently frozen. Please contact the administrator for assistance.
+                </span>
+              </div>
+            )}
 
+            <div className="stats-grid">
               <div className="stat-card">
                 <h3>VE Balance</h3>
-
-                <h2>
+                <h2 className="vl-stat-value">
                   {formatNumber(
                     dashboardData?.wallet?.balances?.VE
                   )}
@@ -323,43 +411,46 @@ function Dashboard() {
 
               <div className="stat-card">
                 <h3>Total Transactions</h3>
-
-                <h2>
+                <h2 className="vl-stat-value">
                   {formatNumber(
                     dashboardData?.summary?.totalTransactions
                   )}
                 </h2>
               </div>
 
-              <div className="stat-card">
+              <div
+                className={`stat-card ${
+                  dashboardData?.wallet?.isFrozen
+                    ? "vl-card-critical"
+                    : ""
+                }`}
+              >
                 <h3>Wallet Status</h3>
 
-                <h2>
+                <span
+                  className={`vl-status ${
+                    dashboardData?.wallet?.isFrozen
+                      ? "vl-status-danger"
+                      : "vl-status-success"
+                  }`}
+                >
                   {dashboardData?.wallet?.isFrozen
                     ? "Frozen"
                     : "Active"}
-                </h2>
+                </span>
               </div>
-
             </div>
 
             <div className="content-grid">
-
               <section className="panel">
                 <h2>Wallet Balances</h2>
 
                 {Object.entries(
                   dashboardData?.wallet?.balances || {}
                 ).map(([currency, amount]) => (
-                  <div
-                    className="balance-item"
-                    key={currency}
-                  >
+                  <div className="balance-item" key={currency}>
                     <span>{currency}</span>
-
-                    <strong>
-                      {formatNumber(amount)}
-                    </strong>
+                    <strong>{formatNumber(amount)}</strong>
                   </div>
                 ))}
               </section>
@@ -396,11 +487,9 @@ function Dashboard() {
                   <p>No recent transactions found.</p>
                 )}
               </section>
-
             </div>
           </>
         )}
-
       </main>
     </div>
   );

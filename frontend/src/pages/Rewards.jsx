@@ -28,17 +28,57 @@ function Rewards() {
 
       const response = await apiRequest("/rewards/my");
 
-      setRewards(response.data?.rewards || []);
+      if (response?.success && Array.isArray(response.data?.rewards)) {
+        setRewards(response.data.rewards);
+      } else {
+        setRewards([]);
+        setError("Unable to load reward details.");
+      }
     } catch (err) {
-      setError(err.message || "Failed to load rewards");
+      setError(err.message || "Failed to load rewards.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchRewards();
-  }, []);
+    let cancelled = false;
+
+    const loadInitialRewards = async () => {
+      if (!sessionStorage.getItem("token")) {
+        navigate("/login");
+        return;
+      }
+
+      try {
+        const response = await apiRequest("/rewards/my");
+
+        if (cancelled) return;
+
+        if (response?.success && Array.isArray(response.data?.rewards)) {
+          setRewards(response.data.rewards);
+          setError("");
+        } else {
+          setRewards([]);
+          setError("Unable to load reward details.");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || "Failed to load rewards.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadInitialRewards();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
 
   const filteredRewards = useMemo(() => {
     return rewards.filter((reward) => {
@@ -47,7 +87,7 @@ function Rewards() {
       const matchesSearch =
         (reward.description || "").toLowerCase().includes(searchText) ||
         (reward.type || "").toLowerCase().includes(searchText) ||
-        (reward._id || "").toLowerCase().includes(searchText);
+        String(reward._id || "").toLowerCase().includes(searchText);
 
       const matchesCurrency =
         currencyFilter === "ALL" ||
@@ -61,19 +101,27 @@ function Rewards() {
     });
   }, [rewards, search, currencyFilter, statusFilter]);
 
-  const currencyTotals = filteredRewards.reduce((totals, reward) => {
-    const currency = reward.currency || "INR";
+  const currencyTotals = useMemo(() => {
+    return filteredRewards.reduce((totals, reward) => {
+      const currency = reward.currency || "INR";
 
-    totals[currency] =
-      (totals[currency] || 0) + Number(reward.amount || 0);
+      totals[currency] =
+        (totals[currency] || 0) + Number(reward.amount || 0);
 
-    return totals;
-  }, {});
+      return totals;
+    }, {});
+  }, [filteredRewards]);
 
   const formatDate = (date) => {
     if (!date) return "N/A";
 
-    return new Date(date).toLocaleString("en-IN", {
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) {
+      return "N/A";
+    }
+
+    return parsedDate.toLocaleString("en-IN", {
       dateStyle: "medium",
       timeStyle: "short",
     });
@@ -87,26 +135,38 @@ function Rewards() {
       case "COMPLETED":
       case "SUCCESS":
       case "CREDITED":
-        return "reward-status-success";
+        return "vl-status vl-status-success";
 
       case "FAILED":
       case "REJECTED":
-        return "reward-status-danger";
+        return "vl-status vl-status-danger";
 
       case "PENDING":
-        return "reward-status-pending";
+        return "vl-status vl-status-warning";
 
       default:
-        return "reward-status-default";
+        return "vl-status vl-status-neutral";
     }
   };
+
+  const currencies = [
+    ...new Set(
+      rewards.map((reward) => reward.currency).filter(Boolean)
+    ),
+  ];
+
+  const statuses = [
+    ...new Set(
+      rewards.map((reward) => reward.status).filter(Boolean)
+    ),
+  ];
 
   return (
     <div className="app-container">
       <Sidebar />
 
       <main className="main-content rewards-page">
-        <div className="rewards-header">
+        <header className="rewards-header">
           <div>
             <h1>My Rewards</h1>
             <p>Track your rewards and earnings.</p>
@@ -126,27 +186,46 @@ function Rewards() {
               </span>
             </button>
 
-            <div className="rewards-icon">✦</div>
+            <div className="rewards-icon" aria-hidden="true">
+              ✦
+            </div>
           </div>
-        </div>
+        </header>
 
-        <div className="rewards-summary-grid">
+        {error && (
+          <div className="vl-alert vl-alert-error" role="alert">
+            <strong>Rewards Error:</strong>
+            <span>{error}</span>
+
+            <button type="button" onClick={fetchRewards}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        <section className="rewards-summary-grid">
           <div className="rewards-summary-card">
             <span className="summary-label">Total Rewards</span>
+
             <h2>{filteredRewards.length}</h2>
+
             <p>Reward transactions received</p>
           </div>
 
           {Object.entries(currencyTotals).map(([currency, amount]) => (
             <div className="rewards-summary-card" key={currency}>
-              <span className="summary-label">{currency} Earned</span>
+              <span className="summary-label">
+                {currency} Earned
+              </span>
+
               <h2>{formatAmount(amount)}</h2>
-              <p>Total credited rewards</p>
+
+              <p>Total rewards in {currency}</p>
             </div>
           ))}
-        </div>
+        </section>
 
-        <div className="rewards-history-card">
+        <section className="rewards-history-card">
           <div className="rewards-card-header">
             <div>
               <h2>Reward History</h2>
@@ -164,17 +243,17 @@ function Rewards() {
               placeholder="Search description or reward ID..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search rewards"
             />
 
             <select
               value={currencyFilter}
               onChange={(e) => setCurrencyFilter(e.target.value)}
+              aria-label="Filter by currency"
             >
               <option value="ALL">All Currencies</option>
 
-              {[...new Set(
-                rewards.map((reward) => reward.currency).filter(Boolean)
-              )].map((currency) => (
+              {currencies.map((currency) => (
                 <option key={currency} value={currency}>
                   {currency}
                 </option>
@@ -184,12 +263,11 @@ function Rewards() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter by status"
             >
               <option value="ALL">All Statuses</option>
 
-              {[...new Set(
-                rewards.map((reward) => reward.status).filter(Boolean)
-              )].map((status) => (
+              {statuses.map((status) => (
                 <option key={status} value={status}>
                   {status}
                 </option>
@@ -209,28 +287,17 @@ function Rewards() {
             </button>
           </div>
 
-          {loading && (
-            <p className="rewards-message">Loading rewards...</p>
-          )}
-
-          {error && (
-            <div>
-              <p className="rewards-error">{error}</p>
-              <button type="button" onClick={fetchRewards}>
-                Retry
-              </button>
-            </div>
-          )}
-
-          {!loading && !error && filteredRewards.length === 0 && (
+          {loading ? (
+            <p className="rewards-message">
+              Loading rewards...
+            </p>
+          ) : !error && filteredRewards.length === 0 ? (
             <div className="rewards-empty">
-              <span>✦</span>
+              <span aria-hidden="true">✦</span>
               <h3>No Rewards Found</h3>
               <p>Try changing your search or filter settings.</p>
             </div>
-          )}
-
-          {!loading && !error && filteredRewards.length > 0 && (
+          ) : !error ? (
             <div className="table-responsive rewards-table-wrapper">
               <table className="transactions-table rewards-table">
                 <thead>
@@ -280,8 +347,8 @@ function Rewards() {
                 </tbody>
               </table>
             </div>
-          )}
-        </div>
+          ) : null}
+        </section>
       </main>
     </div>
   );

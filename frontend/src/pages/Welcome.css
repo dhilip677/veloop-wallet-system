@@ -1,0 +1,364 @@
+/* =====================================
+   VELOOP - WELCOME PAGE
+===================================== */
+
+.welcome-page {
+  min-height: 100vh;
+  background: var(--vl-bg, #F4F3F0);
+  color: var(--vl-ink, #171B2E);
+  display: flex;
+  flex-direction: column;
+}
+
+.welcome-header {
+  min-height: 76px;
+  padding: 0 6%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  background: #FFFFFF;
+  border-bottom: 1px solid #E7E5E1;
+}
+
+.welcome-logo {
+  color: #171B2E;
+  text-decoration: none;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.welcome-logo span {
+  color: #D92D4B;
+}
+
+.welcome-logo small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 4px;
+  color: #777D8D;
+}
+
+.welcome-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 25px;
+}
+
+.welcome-navigation a {
+  color: #596174;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  transition: color 0.2s ease;
+}
+
+.welcome-navigation a:hover {
+  color: #D92D4B;
+}
+
+.welcome-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.welcome-login-btn,
+.welcome-signup-btn {
+  padding: 10px 19px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  transition: 0.2s ease;
+}
+
+.welcome-login-btn {
+  color: #171B2E;
+  border: 1px solid #D9DCE3;
+  background: #FFFFFF;
+}
+
+.welcome-signup-btn {
+  color: #FFFFFF;
+  background: #D92D4B;
+}
+
+.welcome-signup-btn:hover {
+  background: #B4233D;
+}
+
+.welcome-main {
+  flex: 1;
+  width: 88%;
+  max-width: 1250px;
+  margin: auto;
+  padding: 75px 0;
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  align-items: center;
+  gap: 60px;
+}
+
+.welcome-eyebrow {
+  display: inline-block;
+  color: #287F78;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  margin-bottom: 20px;
+}
+
+.welcome-content h1 {
+  color: #171B2E;
+  font-size: clamp(38px, 5vw, 62px);
+  line-height: 1.12;
+  letter-spacing: -2px;
+  margin: 0 0 22px;
+}
+
+.welcome-content h1 span {
+  color: #D92D4B;
+}
+
+.welcome-content > p {
+  max-width: 560px;
+  color: #777D8D;
+  font-size: 16px;
+  line-height: 1.8;
+  margin-bottom: 30px;
+}
+
+.welcome-main-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 13px;
+}
+
+.welcome-primary-btn,
+.welcome-secondary-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 14px 22px;
+  border-radius: 9px;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  transition: 0.2s ease;
+}
+
+.welcome-primary-btn {
+  background: #171B2E;
+  color: #FFFFFF;
+}
+
+.welcome-primary-btn:hover {
+  background: #287F78;
+}
+
+.welcome-secondary-btn {
+  background: #FFFFFF;
+  color: #171B2E;
+  border: 1px solid #D9DCE3;
+}
+
+.welcome-secondary-btn:hover {
+  border-color: #D92D4B;
+  color: #D92D4B;
+}
+
+.welcome-features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-top: 55px;
+}
+
+.welcome-features > div {
+  border-left: 2px solid #D92D4B;
+  padding-left: 12px;
+}
+
+.welcome-features span {
+  display: block;
+  color: #D92D4B;
+  font-size: 11px;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.welcome-features strong {
+  color: #171B2E;
+  font-size: 13px;
+}
+
+.welcome-features p {
+  color: #777D8D;
+  font-size: 11px;
+  line-height: 1.5;
+  margin-top: 6px;
+}
+
+.welcome-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.welcome-wallet-card {
+  width: 100%;
+  max-width: 390px;
+  min-height: 245px;
+  padding: 28px;
+  box-sizing: border-box;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #171B2E, #303A58);
+  color: #FFFFFF;
+  box-shadow: 0 25px 55px rgba(23, 27, 46, 0.22);
+  position: relative;
+  overflow: hidden;
+}
+
+.welcome-wallet-card::after {
+  content: "";
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  right: -75px;
+  bottom: -95px;
+  border-radius: 50%;
+  border: 35px solid rgba(217, 45, 75, 0.25);
+}
+
+.welcome-wallet-top,
+.welcome-wallet-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.welcome-wallet-top {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.welcome-wallet-symbol {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: #D92D4B;
+  border-radius: 50%;
+  font-weight: 800;
+}
+
+.welcome-wallet-label {
+  margin-top: 45px;
+  color: #D8B98C;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.welcome-wallet-card h2 {
+  font-size: 25px;
+  margin: 12px 0 35px;
+}
+
+.welcome-wallet-footer {
+  color: #C4C9D5;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.welcome-visual-caption {
+  margin-top: 22px;
+  color: #777D8D;
+  font-size: 12px;
+}
+
+.welcome-footer {
+  padding: 20px 6%;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  background: #FFFFFF;
+  border-top: 1px solid #E7E5E1;
+  color: #777D8D;
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .welcome-header {
+    flex-wrap: wrap;
+    padding: 18px 5%;
+  }
+
+  .welcome-navigation {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    justify-content: flex-start;
+    padding: 8px 0;
+  }
+
+  .welcome-main {
+    grid-template-columns: 1fr;
+    gap: 45px;
+    padding: 55px 0;
+  }
+
+  .welcome-visual {
+    width: 100%;
+  }
+}
+
+@media (max-width: 550px) {
+  .welcome-header {
+    gap: 14px;
+  }
+
+  .welcome-header-actions {
+    gap: 7px;
+  }
+
+  .welcome-login-btn,
+  .welcome-signup-btn {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+
+  .welcome-main {
+    width: 90%;
+    padding: 42px 0;
+  }
+
+  .welcome-content h1 {
+    font-size: 39px;
+  }
+
+  .welcome-content > p {
+    font-size: 14px;
+  }
+
+  .welcome-features {
+    grid-template-columns: 1fr;
+    gap: 15px;
+    margin-top: 38px;
+  }
+
+  .welcome-wallet-card {
+    min-height: 220px;
+    padding: 22px;
+  }
+
+  .welcome-footer {
+    flex-direction: column;
+    text-align: center;
+  }
+}

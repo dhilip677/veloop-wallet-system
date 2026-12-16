@@ -1,25 +1,25 @@
 
-import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 
 function Sidebar() {
   const navigate = useNavigate();
-  const [menuOpen, setMenuOpen] = useState(true);
 
-  let user = {};
+  const user = (() => {
+    try {
+      const storedUser = sessionStorage.getItem("user");
+      return storedUser ? JSON.parse(storedUser) : {};
+    } catch {
+      return {};
+    }
+  })();
 
-  try {
-    user = JSON.parse(sessionStorage.getItem("user")) || {};
-  } catch {
-    user = {};
-  }
-
-  const isAdmin = user.role === "ADMIN";
+  const isAdmin = user?.role?.toUpperCase() === "ADMIN";
 
   const handleLogout = () => {
     sessionStorage.removeItem("token");
     sessionStorage.removeItem("user");
-    navigate("/login", { replace: true });
+
+    navigate("/welcome", { replace: true });
   };
 
   const navClass = ({ isActive }) =>
@@ -27,65 +27,81 @@ function Sidebar() {
 
   return (
     <aside className="sidebar">
-      <h2 className="brand">
-        VELoop<span>.</span>
-      </h2>
+      <div className="sidebar-header">
+        <h2 className="brand">
+          VELoop<span>.</span>
+        </h2>
+      </div>
 
-      <button
-        type="button"
-        className="menu-toggle"
-        onClick={() => setMenuOpen((previous) => !previous)}
-        aria-expanded={menuOpen}
-      >
-        <span>MENU</span>
-        <span>{menuOpen ? "⌃" : "⌄"}</span>
-      </button>
+      <p className="menu-title">MAIN MENU</p>
 
-      {menuOpen && (
-        <nav className="sidebar-nav">
-          <NavLink to="/dashboard" className={navClass}>
-            ▦ Dashboard
-          </NavLink>
+      <nav className="sidebar-nav">
+        <NavLink to="/welcome" className={navClass}>
+          <span>⌂</span>
+          Home
+        </NavLink>
 
-          <NavLink to="/wallet" className={navClass}>
-            ▣ My Wallet
-          </NavLink>
+        <NavLink to="/dashboard" className={navClass}>
+          <span>▦</span>
+          Dashboard
+        </NavLink>
 
-          <NavLink to="/transactions" className={navClass}>
-            ↔ Transactions
-          </NavLink>
+        <NavLink to="/wallet" className={navClass}>
+          <span>▣</span>
+          My Wallet
+        </NavLink>
 
-          <NavLink to="/rewards" className={navClass}>
-            ✦ Rewards
-          </NavLink>
+        <NavLink to="/transactions" className={navClass}>
+          <span>↔</span>
+          Transactions
+        </NavLink>
 
-          <NavLink to="/payouts" className={navClass}>
-            ⇧ Payouts
-          </NavLink>
+        <NavLink to="/rewards" className={navClass}>
+          <span>✦</span>
+          Rewards
+        </NavLink>
 
-          {isAdmin && (
+        <NavLink to="/payouts" className={navClass}>
+          <span>⇧</span>
+          Payouts
+        </NavLink>
+
+        <NavLink to="/profile" className={navClass}>
+          <span>♙</span>
+          My Profile
+        </NavLink>
+
+        {isAdmin && (
+          <>
+            <div className="sidebar-section-divider">
+              ADMINISTRATION
+            </div>
+
             <NavLink to="/admin-wallets" className={navClass}>
-              ◈ Wallet Management
+              <span>◈</span>
+              Wallet Management
             </NavLink>
-          )}
-           {isAdmin && <NavLink to="/audit-logs" className={navClass}>▤ Audit Logs</NavLink>}
 
-          <NavLink to="/profile" className={navClass}>
-            ♙ My Profile
-          </NavLink>
-          <button
-            type="button"
-            className="nav-link logout-link"
-            onClick={handleLogout}
-          >
-            ⇥ Logout
-          </button>
-        </nav>
-      )}
+            <NavLink to="/audit-logs" className={navClass}>
+              <span>▤</span>
+              Audit Logs
+            </NavLink>
+          </>
+        )}
+
+        <button
+          type="button"
+          className="nav-link logout-link"
+          onClick={handleLogout}
+        >
+          <span>⇥</span>
+          Logout
+        </button>
+      </nav>
 
       <div className="sidebar-bottom">
         <p>VELoop Wallet</p>
-        <small>Rewards & Payout System</small>
+        <small>Rewards &amp; Payout System</small>
       </div>
     </aside>
   );

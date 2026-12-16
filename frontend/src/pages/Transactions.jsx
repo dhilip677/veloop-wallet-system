@@ -28,11 +28,15 @@ function Transactions() {
 
       const response = await apiRequest("/transactions");
 
-      if (response.success) {
+      if (response?.success) {
         const data = response.data;
 
         setTransactions(
-          Array.isArray(data) ? data : data.transactions || []
+          Array.isArray(data)
+            ? data
+            : Array.isArray(data?.transactions)
+              ? data.transactions
+              : []
         );
       } else {
         setError("Unable to load transactions.");
@@ -45,8 +49,50 @@ function Transactions() {
   };
 
   useEffect(() => {
-    fetchTransactions();
-  }, []);
+    let cancelled = false;
+
+    const loadInitialTransactions = async () => {
+      if (!sessionStorage.getItem("token")) {
+        navigate("/login");
+        return;
+      }
+
+      try {
+        const response = await apiRequest("/transactions");
+
+        if (cancelled) return;
+
+        if (response?.success) {
+          const data = response.data;
+
+          setTransactions(
+            Array.isArray(data)
+              ? data
+              : Array.isArray(data?.transactions)
+                ? data.transactions
+                : []
+          );
+          setError("");
+        } else {
+          setError("Unable to load transactions.");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || "Failed to load transactions.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadInitialTransactions();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
 
   const filteredTransactions = useMemo(() => {
     return transactions.filter((transaction) => {
@@ -55,13 +101,15 @@ function Transactions() {
       const matchesSearch =
         (transaction.description || "").toLowerCase().includes(searchText) ||
         (transaction.type || "").toLowerCase().includes(searchText) ||
-        (transaction._id || "").toLowerCase().includes(searchText);
+        String(transaction._id || "").toLowerCase().includes(searchText);
 
       const matchesType =
-        typeFilter === "ALL" || transaction.type === typeFilter;
+        typeFilter === "ALL" ||
+        transaction.type === typeFilter;
 
       const matchesStatus =
-        statusFilter === "ALL" || transaction.status === statusFilter;
+        statusFilter === "ALL" ||
+        transaction.status === statusFilter;
 
       return matchesSearch && matchesType && matchesStatus;
     });
@@ -70,7 +118,13 @@ function Transactions() {
   const formatDate = (date) => {
     if (!date) return "N/A";
 
-    return new Date(date).toLocaleString("en-IN", {
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) {
+      return "N/A";
+    }
+
+    return parsedDate.toLocaleString("en-IN", {
       dateStyle: "medium",
       timeStyle: "short",
     });
@@ -83,19 +137,27 @@ function Transactions() {
     switch ((status || "").toUpperCase()) {
       case "COMPLETED":
       case "SUCCESS":
-        return "transaction-status-success";
+        return "vl-status vl-status-success";
 
       case "FAILED":
       case "REJECTED":
-        return "transaction-status-danger";
+        return "vl-status vl-status-danger";
 
       case "PENDING":
-        return "transaction-status-pending";
+        return "vl-status vl-status-warning";
 
       default:
-        return "transaction-status-default";
+        return "vl-status vl-status-neutral";
     }
   };
+
+  const transactionStatuses = [
+    ...new Set(
+      transactions
+        .map((transaction) => transaction.status)
+        .filter(Boolean)
+    ),
+  ];
 
   return (
     <div className="app-container">
@@ -104,7 +166,7 @@ function Transactions() {
       <main className="main-content transactions-page">
         <header className="topbar">
           <div>
-            <h2>Transactions</h2>
+            <h1>Transactions</h1>
             <p>View and manage your wallet transaction history.</p>
           </div>
 
@@ -124,7 +186,7 @@ function Transactions() {
 
         <section className="panel transaction-panel">
           <div className="panel-header">
-            <h3>Transaction History</h3>
+            <h2>Transaction History</h2>
 
             <span>
               {filteredTransactions.length} of {transactions.length} Records
@@ -137,11 +199,13 @@ function Transactions() {
               placeholder="Search description or transaction ID..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search transactions"
             />
 
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
+              aria-label="Filter by transaction type"
             >
               <option value="ALL">All Types</option>
               <option value="CREDIT">Credit</option>
@@ -151,14 +215,11 @@ function Transactions() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter by transaction status"
             >
               <option value="ALL">All Statuses</option>
 
-              {[
-                ...new Set(
-                  transactions.map((t) => t.status).filter(Boolean)
-                ),
-              ].map((status) => (
+              {transactionStatuses.map((status) => (
                 <option key={status} value={status}>
                   {status}
                 </option>
@@ -181,8 +242,9 @@ function Transactions() {
           {loading ? (
             <p>Loading transactions...</p>
           ) : error ? (
-            <div>
-              <p style={{ color: "red" }}>{error}</p>
+            <div className="vl-alert vl-alert-error" role="alert">
+              <strong>Transaction Error:</strong>
+              <span>{error}</span>
 
               <button type="button" onClick={fetchTransactions}>
                 Retry
@@ -204,47 +266,56 @@ function Transactions() {
                 </thead>
 
                 <tbody>
-                  {filteredTransactions.map((transaction) => (
-                    <tr key={transaction._id}>
-                      <td>
-                        {transaction.description || transaction.type}
-                      </td>
+                  {filteredTransactions.map((transaction) => {
+                    const isCredit =
+                      (transaction.type || "").toUpperCase() === "CREDIT";
 
-                      <td className="transaction-id">
-                        {transaction._id}
-                      </td>
+                    return (
+                      <tr key={transaction._id}>
+                        <td>
+                          {transaction.description ||
+                            transaction.type ||
+                            "Transaction"}
+                        </td>
 
-                      <td>{transaction.type}</td>
+                        <td className="transaction-id">
+                          {transaction._id}
+                        </td>
 
-                      <td
-                        className={
-                          transaction.type === "CREDIT"
-                            ? "credit-amount"
-                            : "debit-amount"
-                        }
-                      >
-                        {transaction.type === "CREDIT" ? "+" : "-"}
-                        {formatAmount(transaction.amount)}
-                      </td>
+                        <td>{transaction.type || "N/A"}</td>
 
-                      <td>{transaction.currency || "INR"}</td>
+                        <td
+                          className={
+                            isCredit
+                              ? "credit-amount"
+                              : "debit-amount"
+                          }
+                        >
+                          {isCredit ? "+" : "-"}
+                          {formatAmount(transaction.amount)}
+                        </td>
 
-                      <td>
-                        <span className={getStatusClass(transaction.status)}>
-                          {transaction.status || "UNKNOWN"}
-                        </span>
-                      </td>
+                        <td>{transaction.currency || "INR"}</td>
 
-                      <td>{formatDate(transaction.createdAt)}</td>
-                    </tr>
-                  ))}
+                        <td>
+                          <span className={getStatusClass(transaction.status)}>
+                            {transaction.status || "UNKNOWN"}
+                          </span>
+                        </td>
+
+                        <td>{formatDate(transaction.createdAt)}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           ) : (
             <div className="empty-state">
               <h3>No transactions found</h3>
-              <p>Try changing your search or filter settings.</p>
+              <p>
+                Try changing your search or filter settings.
+              </p>
             </div>
           )}
         </section>

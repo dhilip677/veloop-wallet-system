@@ -15,6 +15,7 @@ import rewardRoutes from "./rewardRoutes.js";
 
 import auditRoutes from "./auditRoutes.js";
 import adminDashboardRoutes from "./adminDashboardRoutes.js";
+import feedbackRoutes from "./feedbackRoutes.js";
 
 const router = express.Router();
 
@@ -46,5 +47,8 @@ router.use("/audit-logs", auditRoutes);
 
 // Admin dashboard APIs
 router.use("/admin/dashboard", adminDashboardRoutes);
+
+// Feedback APIs
+router.use("/feedback", feedbackRoutes);
 
 export default router;
