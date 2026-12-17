@@ -15,11 +15,9 @@ function Sidebar() {
 
   const isAdmin = user?.role?.toUpperCase() === "ADMIN";
 
+  // Redirect to Feedback before completing logout
   const handleLogout = () => {
-    sessionStorage.removeItem("token");
-    sessionStorage.removeItem("user");
-
-    navigate("/welcome", { replace: true });
+    navigate("/feedback", { replace: true });
   };
 
   const navClass = ({ isActive }) =>
