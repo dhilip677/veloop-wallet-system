@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import User from "../../models/User.js";
 import Wallet from "../../models/Wallet.js";
 import Payout from "../../models/Payout.js";
+import PayoutOption from "../../models/PayoutOption.js";
 import Transaction from "../../models/Transaction.js";
 
 import { createPayout } from "../../services/payoutService.js";
@@ -64,6 +65,15 @@ const runTest = async () => {
       user: user._id,
     });
 
+    const payoutOption = await PayoutOption.findOne({
+  method: "UPI",
+  active: true,
+}).sort({ requiredAmount: 1 });
+
+if (!payoutOption) {
+  throw new Error("Active UPI payout option not found in test database");
+}
+
     if (!wallet) {
       throw new Error("Wallet not found");
     }
@@ -73,11 +83,11 @@ const runTest = async () => {
     console.log("BALANCE BEFORE:", balanceBefore);
     console.log("IDEMPOTENCY KEY:", idempotencyKey);
 
-    if (balanceBefore < TEST_AMOUNT) {
-      throw new Error(
-        `Insufficient VE balance. Found ${balanceBefore} VE.`
-      );
-    }
+   if (balanceBefore < payoutOption.requiredAmount) {
+  throw new Error(
+    `Insufficient VE balance. Required: ${payoutOption.requiredAmount}, Found: ${balanceBefore}`
+  );
+}
 
     console.log("Starting 5 simultaneous payout requests...");
 
@@ -85,13 +95,12 @@ const runTest = async () => {
       { length: REQUEST_COUNT },
       () =>
         createPayout({
-          userId: user._id,
-          currency: "VE",
-          amount: TEST_AMOUNT,
-          paymentMethod,
-          paymentDetails,
-          idempotencyKey,
-        })
+  userId: user._id,
+  payoutOptionId: payoutOption._id,
+  paymentMethod: payoutOption.method,
+  paymentDetails,
+  idempotencyKey,
+})
     );
 
     const results = await Promise.allSettled(requests);
@@ -134,7 +143,8 @@ const runTest = async () => {
     const balanceAfter =
       updatedWallet.balances.get("VE") ?? 0;
 
-    const expectedBalance = balanceBefore - TEST_AMOUNT;
+   const expectedBalance =
+  balanceBefore - payoutOption.requiredAmount;
 
     console.log("\n========== IDEMPOTENCY TEST ==========");
     console.log("Total requests:", REQUEST_COUNT);

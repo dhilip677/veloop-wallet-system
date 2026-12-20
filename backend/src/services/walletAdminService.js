@@ -12,18 +12,6 @@ export const getAllWallets = async ({
   const currentPage = Number(page);
   const pageLimit = Number(limit);
 
-  // Validate page
-  if (
-    !Number.isSafeInteger(currentPage) ||
-    currentPage < 1
-  ) {
-    const error = new Error(
-      "Page must be a valid positive integer"
-    );
-    error.statusCode = 400;
-    throw error;
-  }
-
   // Validate limit
  // Validate page
 if (

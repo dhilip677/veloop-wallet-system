@@ -23,13 +23,22 @@ export const getWalletController = async (req, res, next) => {
   }
 };
 
-// Credit wallet
+// Credit wallet (Admin only)
 export const creditWalletController = async (req, res, next) => {
   try {
+    const { userId, ...transactionData } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({
+        success: false,
+        message: "Target userId is required",
+      });
+    }
+
     const transaction = await processWalletTransaction({
-      userId: req.user._id,
+      userId,
       type: TRANSACTION_TYPES.CREDIT,
-      ...req.body,
+      ...transactionData,
     });
 
     return res.status(201).json({
@@ -44,11 +53,11 @@ export const creditWalletController = async (req, res, next) => {
   }
 };
 
-// Debit wallet
+// Debit wallet (Admin only)
 export const debitWalletController = async (req, res, next) => {
   try {
     const transaction = await processWalletTransaction({
-      userId: req.user._id,
+      userId: req.body.userId || req.user._id,
       type: TRANSACTION_TYPES.DEBIT,
       ...req.body,
     });

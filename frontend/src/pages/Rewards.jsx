@@ -103,7 +103,7 @@ function Rewards() {
 
   const currencyTotals = useMemo(() => {
     return filteredRewards.reduce((totals, reward) => {
-      const currency = reward.currency || "INR";
+      const currency = reward.currency || "N/A";
 
       totals[currency] =
         (totals[currency] || 0) + Number(reward.amount || 0);
@@ -325,7 +325,7 @@ function Rewards() {
 
                       <td>
                         <span className="currency-badge">
-                          {reward.currency || "INR"}
+                          {reward.currency || "N/A"}
                         </span>
                       </td>
 

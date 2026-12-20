@@ -20,6 +20,11 @@ const payoutSchema = new mongoose.Schema(
       ref: "Wallet",
       required: true,
     },
+    payoutOption: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: "PayoutOption",
+  required: true,
+},
 
     currency: {
       type: String,
@@ -34,6 +39,11 @@ const payoutSchema = new mongoose.Schema(
   max: [1000000000, "Payout amount exceeds the allowed limit"],
 },
 
+payoutAmount: {
+  type: Number,
+  required: true,
+  min: 0.01,
+},
     status: {
       type: String,
       enum: Object.values(PAYOUT_STATUS),

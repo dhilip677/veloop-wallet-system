@@ -5,36 +5,35 @@ import Sidebar from "../components/Sidebar";
 import { apiRequest } from "../services/api";
 import "../App.css";
 
-const CURRENCIES = ["VE", "SVE", "GEM", "TOKEN", "SPIN"];
-
-const PAYMENT_METHODS = [
-  { value: "UPI", label: "UPI" },
-  { value: "PAYPAL", label: "PayPal" },
-  { value: "AMAZON_GIFT_CARD", label: "Amazon Gift Card" },
-  { value: "GOOGLE_PLAY_GIFT_CARD", label: "Google Play Gift Card" },
-];
-
 const INITIAL_FORM = {
-  currency: "VE",
-  amount: "",
-  paymentMethod: "UPI",
+  payoutOptionId: "",
   upiId: "",
   email: "",
   idempotencyKey: "",
+};
+
+const PAYMENT_METHOD_LABELS = {
+  UPI: "UPI",
+  PAYPAL: "PayPal",
+  AMAZON_GIFT_CARD: "Amazon Gift Card",
+  GOOGLE_PLAY_GIFT_CARD: "Google Play Gift Card",
 };
 
 function Payouts() {
   const navigate = useNavigate();
 
   const [payouts, setPayouts] = useState([]);
+  const [payoutOptions, setPayoutOptions] = useState([]);
   const [wallet, setWallet] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [walletLoading, setWalletLoading] = useState(true);
+  const [optionsLoading, setOptionsLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
   const [error, setError] = useState("");
   const [walletError, setWalletError] = useState("");
+  const [optionsError, setOptionsError] = useState("");
   const [success, setSuccess] = useState("");
 
   const [form, setForm] = useState(INITIAL_FORM);
@@ -43,12 +42,33 @@ function Payouts() {
   const [currencyFilter, setCurrencyFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
-  const fetchPayouts = useCallback(async () => {
-    if (!sessionStorage.getItem("token")) {
-      navigate("/login", { replace: true });
-      return;
-    }
+  const selectedOption = useMemo(
+    () =>
+      payoutOptions.find(
+        (option) => option._id === form.payoutOptionId
+      ) || null,
+    [payoutOptions, form.payoutOptionId]
+  );
 
+  const formatAmount = (amount) =>
+    Number(amount || 0).toLocaleString("en-IN", {
+      maximumFractionDigits: 6,
+    });
+
+  const formatDate = (date) => {
+    if (!date) return "—";
+
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) return "—";
+
+    return parsedDate.toLocaleString("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+  };
+
+  const fetchPayouts = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
@@ -66,99 +86,86 @@ function Payouts() {
     } finally {
       setLoading(false);
     }
-  }, [navigate]);
+  }, []);
 
   const fetchWallet = useCallback(async () => {
-    if (!sessionStorage.getItem("token")) {
-      navigate("/login", { replace: true });
-      return;
-    }
-
     try {
       setWalletLoading(true);
       setWalletError("");
 
       const response = await apiRequest("/wallet/summary");
 
-      if (response.success && response.data?.wallet) {
-        setWallet(response.data.wallet);
-      } else {
-        setWallet(null);
-        setWalletError("Unable to load wallet balance.");
+      if (!response.success || !response.data?.wallet) {
+        throw new Error("Unable to load wallet balance.");
       }
+
+      setWallet(response.data.wallet);
     } catch (err) {
       setWallet(null);
-      setWalletError(
-        err.message || "Failed to load wallet balance."
-      );
+      setWalletError(err.message || "Failed to load wallet.");
     } finally {
       setWalletLoading(false);
     }
-  }, [navigate]);
+  }, []);
+
+  const fetchPayoutOptions = useCallback(async () => {
+    try {
+      setOptionsLoading(true);
+      setOptionsError("");
+
+      const response = await apiRequest("/payout/options");
+
+      if (!response.success || !Array.isArray(response.options)) {
+        throw new Error("Invalid payout options response.");
+      }
+
+      const activeOptions = response.options.filter(
+        (option) =>
+          option.active !== false &&
+          option._id &&
+          option.method &&
+          Number(option.requiredAmount) > 0
+      );
+
+      setPayoutOptions(activeOptions);
+
+      setForm((previous) => ({
+        ...previous,
+        payoutOptionId: activeOptions.some(
+          (option) => option._id === previous.payoutOptionId
+        )
+          ? previous.payoutOptionId
+          : activeOptions[0]?._id || "",
+      }));
+    } catch (err) {
+      setPayoutOptions([]);
+      setOptionsError(
+        err.message || "Failed to load payout options."
+      );
+    } finally {
+      setOptionsLoading(false);
+    }
+  }, []);
 
   const handleRefresh = async () => {
     setSuccess("");
-    await Promise.all([fetchPayouts(), fetchWallet()]);
+    await Promise.all([
+      fetchPayouts(),
+      fetchWallet(),
+      fetchPayoutOptions(),
+    ]);
   };
 
   useEffect(() => {
-    let cancelled = false;
+    if (!sessionStorage.getItem("token")) {
+      navigate("/login", { replace: true });
+      return;
+    }
 
-    const loadInitialData = async () => {
-      if (!sessionStorage.getItem("token")) {
-        navigate("/login", { replace: true });
-        return;
-      }
-
-      const [payoutResult, walletResult] = await Promise.allSettled([
-        apiRequest("/payouts/my"),
-        apiRequest("/wallet/summary"),
-      ]);
-
-      if (cancelled) return;
-
-      if (payoutResult.status === "fulfilled") {
-        const data = payoutResult.value.data?.payouts;
-
-        if (Array.isArray(data)) {
-          setPayouts(data);
-          setError("");
-        } else {
-          setError("Invalid payout history response.");
-        }
-      } else {
-        setError(
-          payoutResult.reason?.message || "Failed to load payouts."
-        );
-      }
-
-      if (walletResult.status === "fulfilled") {
-        const response = walletResult.value;
-
-        if (response.success && response.data?.wallet) {
-          setWallet(response.data.wallet);
-          setWalletError("");
-        } else {
-          setWallet(null);
-          setWalletError("Unable to load wallet balance.");
-        }
-      } else {
-        setWallet(null);
-        setWalletError(
-          walletResult.reason?.message || "Failed to load wallet balance."
-        );
-      }
-
-      setLoading(false);
-      setWalletLoading(false);
-    };
-
-    loadInitialData();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [navigate]);
+    fetchPayouts();
+    fetchWallet();
+    fetchPayoutOptions();
+  }, [navigate, fetchPayouts, fetchWallet, fetchPayoutOptions]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -180,8 +187,13 @@ function Payouts() {
     setError("");
     setSuccess("");
 
+    if (!selectedOption) {
+      setError("Please select a valid payout option.");
+      return;
+    }
+
     if (!wallet || walletLoading) {
-      setError("Wallet balance is not available. Please try again.");
+      setError("Wallet balance is not available.");
       return;
     }
 
@@ -190,20 +202,22 @@ function Payouts() {
       return;
     }
 
-    const amount = Number(form.amount);
+    const requiredAmount = Number(selectedOption.requiredAmount);
+    const availableBalance = Number(
+      wallet.balances?.[selectedOption.currency] ?? 0
+    );
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setError("Enter a valid payout amount.");
+    if (
+      !Number.isFinite(requiredAmount) ||
+      requiredAmount <= 0
+    ) {
+      setError("Invalid payout option amount.");
       return;
     }
 
-    const availableBalance = Number(
-      wallet.balances?.[form.currency] ?? 0
-    );
-
-    if (amount > availableBalance) {
+    if (requiredAmount > availableBalance) {
       setError(
-        `Insufficient ${form.currency} balance. Available balance: ${formatAmount(availableBalance)}`
+        `Insufficient ${selectedOption.currency} balance. Available: ${formatAmount(availableBalance)}`
       );
       return;
     }
@@ -212,14 +226,14 @@ function Payouts() {
 
     if (!/^[a-zA-Z0-9_-]{8,100}$/.test(idempotencyKey)) {
       setError(
-        "Request key must be 8-100 characters and contain only letters, numbers, hyphens or underscores."
+        "Request key must contain 8-100 letters, numbers, hyphens or underscores."
       );
       return;
     }
 
     let paymentDetails;
 
-    if (form.paymentMethod === "UPI") {
+    if (selectedOption.method === "UPI") {
       const upiId = form.upiId.trim();
 
       if (!/^[\w.-]+@[\w.-]+$/.test(upiId)) {
@@ -236,7 +250,7 @@ function Payouts() {
         return;
       }
 
-      if (form.paymentMethod === "PAYPAL") {
+      if (selectedOption.method === "PAYPAL") {
         paymentDetails = { email };
       } else {
         paymentDetails = { giftCardEmail: email };
@@ -249,16 +263,19 @@ function Payouts() {
       await apiRequest("/payouts", {
         method: "POST",
         body: JSON.stringify({
-          currency: form.currency,
-          amount,
-          paymentMethod: form.paymentMethod,
+          payoutOptionId: selectedOption._id,
+          paymentMethod: selectedOption.method,
           paymentDetails,
           idempotencyKey,
         }),
       });
 
       setSuccess("Payout request submitted successfully!");
-      setForm({ ...INITIAL_FORM });
+
+      setForm({
+        ...INITIAL_FORM,
+        payoutOptionId: selectedOption._id,
+      });
 
       await Promise.all([fetchPayouts(), fetchWallet()]);
     } catch (err) {
@@ -272,12 +289,15 @@ function Payouts() {
     return payouts.filter((payout) => {
       const searchText = search.toLowerCase();
 
-      const matchesSearch =
-        (payout.reference || "").toLowerCase().includes(searchText) ||
-        String(payout._id || "").toLowerCase().includes(searchText) ||
-        (payout.paymentMethod || "").toLowerCase().includes(searchText) ||
-        (payout.currency || "").toLowerCase().includes(searchText) ||
-        (payout.status || "").toLowerCase().includes(searchText);
+      const matchesSearch = [
+        payout.reference,
+        payout._id,
+        payout.paymentMethod,
+        payout.currency,
+        payout.status,
+      ].some((value) =>
+        String(value || "").toLowerCase().includes(searchText)
+      );
 
       const matchesCurrency =
         currencyFilter === "ALL" ||
@@ -301,62 +321,37 @@ function Payouts() {
   const rejectedCount = getStatusCount("REJECTED");
   const failedCount = getStatusCount("FAILED");
 
-  const currencyTotals = useMemo(() => {
-    return payouts.reduce((totals, payout) => {
-      const currency = payout.currency || "UNKNOWN";
-
-      totals[currency] =
-        (totals[currency] || 0) + Number(payout.amount || 0);
-
-      return totals;
-    }, {});
-  }, [payouts]);
-
-  const formatAmount = (amount) =>
-    Number(amount || 0).toLocaleString("en-IN", {
-      maximumFractionDigits: 6,
-    });
-
-  const formatDate = (date) => {
-    if (!date) return "—";
-
-    const parsedDate = new Date(date);
-
-    if (Number.isNaN(parsedDate.getTime())) {
-      return "—";
-    }
-
-    return parsedDate.toLocaleString("en-IN", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-  };
+  const currencyTotals = useMemo(
+    () =>
+      payouts.reduce((totals, payout) => {
+        const currency = payout.currency || "UNKNOWN";
+        totals[currency] =
+          (totals[currency] || 0) + Number(payout.amount || 0);
+        return totals;
+      }, {}),
+    [payouts]
+  );
 
   const getStatusClass = (status) => {
     switch ((status || "").toUpperCase()) {
       case "COMPLETED":
       case "SUCCESS":
         return "vl-status vl-status-success";
-
       case "REJECTED":
       case "FAILED":
         return "vl-status vl-status-danger";
-
       case "PENDING":
         return "vl-status vl-status-warning";
-
       default:
         return "vl-status vl-status-neutral";
     }
   };
 
   const getPaymentMethodLabel = (value) =>
-    PAYMENT_METHODS.find((method) => method.value === value)?.label ||
-    value ||
-    "—";
+    PAYMENT_METHOD_LABELS[value] || value || "—";
 
   const availableBalance = Number(
-    wallet?.balances?.[form.currency] ?? 0
+    wallet?.balances?.[selectedOption?.currency] ?? 0
   );
 
   const isFrozen = Boolean(wallet?.isFrozen);
@@ -377,13 +372,15 @@ function Payouts() {
               type="button"
               className="transaction-refresh-icon"
               onClick={handleRefresh}
-              disabled={loading || walletLoading || submitting}
+              disabled={loading || walletLoading || optionsLoading || submitting}
               title="Refresh Payouts"
               aria-label="Refresh Payouts"
             >
               <span
                 className={
-                  loading || walletLoading ? "refresh-spinning" : ""
+                  loading || walletLoading || optionsLoading
+                    ? "refresh-spinning"
+                    : ""
                 }
               >
                 ↻
@@ -401,7 +398,7 @@ function Payouts() {
             <strong>Important: Wallet Frozen</strong>
             <span>
               Your wallet is frozen. New payout requests are disabled.
-              Please contact the administrator for assistance.
+              Please contact the administrator.
             </span>
           </div>
         )}
@@ -411,6 +408,16 @@ function Payouts() {
             <strong>Wallet Error:</strong>
             <span>{walletError}</span>
             <button type="button" onClick={fetchWallet}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {optionsError && (
+          <div className="vl-alert vl-alert-error" role="alert">
+            <strong>Payout Options Error:</strong>
+            <span>{optionsError}</span>
+            <button type="button" onClick={fetchPayoutOptions}>
               Retry
             </button>
           </div>
@@ -437,14 +444,10 @@ function Payouts() {
             <p>All payout requests</p>
           </div>
 
-          {CURRENCIES.filter(
-            (currency) => currencyTotals[currency] !== undefined
-          ).map((currency) => (
+          {Object.entries(currencyTotals).map(([currency, total]) => (
             <div className="rewards-summary-card" key={currency}>
-              <span className="summary-label">
-                {currency} Requested
-              </span>
-              <h2>{formatAmount(currencyTotals[currency])}</h2>
+              <span className="summary-label">{currency} Requested</span>
+              <h2>{formatAmount(total)}</h2>
               <p>Total requested amount</p>
             </div>
           ))}
@@ -472,152 +475,149 @@ function Payouts() {
           <div className="rewards-card-header">
             <div>
               <h2>New Payout Request</h2>
-              <p>Enter your payout details below.</p>
+              <p>Select an available payout option.</p>
             </div>
           </div>
 
           <form onSubmit={handleSubmit} className="payout-form">
-            <div className="payout-form-grid">
-              <div className="payout-field">
-                <label htmlFor="payout-currency">Currency</label>
-
-                <select
-                  id="payout-currency"
-                  name="currency"
-                  value={form.currency}
-                  onChange={handleChange}
-                  required
-                >
-                  {CURRENCIES.map((currency) => (
-                    <option value={currency} key={currency}>
-                      {currency}
-                    </option>
-                  ))}
-                </select>
-
-                <small>
-                  {walletLoading
-                    ? "Loading balance..."
-                    : wallet
-                      ? `Available: ${formatAmount(availableBalance)} ${form.currency}`
-                      : "Balance unavailable"}
-                </small>
+            {optionsLoading ? (
+              <p className="rewards-message">Loading payout options...</p>
+            ) : payoutOptions.length === 0 ? (
+              <div className="rewards-empty">
+                <h3>No Payout Options Available</h3>
+                <p>Please try again later or contact the administrator.</p>
               </div>
+            ) : (
+              <>
+                <div className="payout-form-grid">
+                  <div className="payout-field payout-full-width">
+                    <label htmlFor="payout-option">
+                      Available Payout Option
+                    </label>
 
-              <div className="payout-field">
-                <label htmlFor="payout-amount">Amount</label>
+                    <select
+                      id="payout-option"
+                      name="payoutOptionId"
+                      value={form.payoutOptionId}
+                      onChange={handleChange}
+                      required
+                    >
+                      {payoutOptions.map((option) => (
+                        <option value={option._id} key={option._id}>
+                          {option.name} — {option.currency}{" "}
+                          {formatAmount(option.requiredAmount)} → ₹
+                          {formatAmount(option.payoutAmount)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <input
-                  id="payout-amount"
-                  type="number"
-                  name="amount"
-                  value={form.amount}
-                  onChange={handleChange}
-                  min="0.000001"
-                  step="any"
-                  max={wallet ? availableBalance : undefined}
-                  placeholder="Enter amount"
-                  required
-                />
+                  {selectedOption && (
+                    <>
+                      <div className="payout-field">
+                        <label>Wallet Amount Required</label>
+                        <input
+                          type="text"
+                          value={`${formatAmount(selectedOption.requiredAmount)} ${selectedOption.currency}`}
+                          readOnly
+                        />
+                        <small>
+                          Available balance: {formatAmount(availableBalance)}{" "}
+                          {selectedOption.currency}
+                        </small>
+                      </div>
 
-                <small>
-                  Available Balance:{" "}
-                  {wallet
-                    ? `${formatAmount(availableBalance)} ${form.currency}`
-                    : "Not available"}
-                </small>
-              </div>
+                      <div className="payout-field">
+                        <label>Payout Value</label>
+                        <input
+                          type="text"
+                          value={`₹ ${formatAmount(selectedOption.payoutAmount)}`}
+                          readOnly
+                        />
+                      </div>
 
-              <div className="payout-field">
-                <label htmlFor="payout-method">Payment Method</label>
+                      <div className="payout-field">
+                        <label>Payment Method</label>
+                        <input
+                          type="text"
+                          value={getPaymentMethodLabel(selectedOption.method)}
+                          readOnly
+                        />
+                      </div>
 
-                <select
-                  id="payout-method"
-                  name="paymentMethod"
-                  value={form.paymentMethod}
-                  onChange={handleChange}
-                  required
-                >
-                  {PAYMENT_METHODS.map((method) => (
-                    <option value={method.value} key={method.value}>
-                      {method.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                      {selectedOption.method === "UPI" ? (
+                        <div className="payout-field">
+                          <label htmlFor="payout-upi">UPI ID</label>
+                          <input
+                            id="payout-upi"
+                            type="text"
+                            name="upiId"
+                            value={form.upiId}
+                            onChange={handleChange}
+                            placeholder="example@bank"
+                            required
+                          />
+                        </div>
+                      ) : (
+                        <div className="payout-field">
+                          <label htmlFor="payout-email">
+                            {selectedOption.method === "PAYPAL"
+                              ? "PayPal Email"
+                              : "Gift Card Email"}
+                          </label>
+                          <input
+                            id="payout-email"
+                            type="email"
+                            name="email"
+                            value={form.email}
+                            onChange={handleChange}
+                            placeholder="Enter email address"
+                            required
+                          />
+                        </div>
+                      )}
+                    </>
+                  )}
 
-              {form.paymentMethod === "UPI" ? (
-                <div className="payout-field">
-                  <label htmlFor="payout-upi">UPI ID</label>
-
-                  <input
-                    id="payout-upi"
-                    type="text"
-                    name="upiId"
-                    value={form.upiId}
-                    onChange={handleChange}
-                    placeholder="example@bank"
-                    required
-                  />
+                  <div className="payout-field payout-full-width">
+                    <label htmlFor="payout-key">Unique Request Key</label>
+                    <input
+                      id="payout-key"
+                      type="text"
+                      name="idempotencyKey"
+                      value={form.idempotencyKey}
+                      onChange={handleChange}
+                      placeholder="Example: payout-request-001"
+                      minLength="8"
+                      maxLength="100"
+                      pattern="[a-zA-Z0-9_-]+"
+                      required
+                    />
+                    <small>
+                      Use a new unique key for every new payout request.
+                    </small>
+                  </div>
                 </div>
-              ) : (
-                <div className="payout-field">
-                  <label htmlFor="payout-email">
-                    {form.paymentMethod === "PAYPAL"
-                      ? "PayPal Email"
-                      : "Gift Card Email"}
-                  </label>
 
-                  <input
-                    id="payout-email"
-                    type="email"
-                    name="email"
-                    value={form.email}
-                    onChange={handleChange}
-                    placeholder="Enter email address"
-                    required
-                  />
-                </div>
-              )}
-
-              <div className="payout-field payout-full-width">
-                <label htmlFor="payout-key">Unique Request Key</label>
-
-                <input
-                  id="payout-key"
-                  type="text"
-                  name="idempotencyKey"
-                  value={form.idempotencyKey}
-                  onChange={handleChange}
-                  placeholder="Example: payout-request-001"
-                  minLength="8"
-                  maxLength="100"
-                  pattern="[a-zA-Z0-9_-]+"
-                  required
-                />
-
-                <small>
-                  Use a new unique key for every new payout request.
-                </small>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="payout-submit-btn"
-              disabled={
-                submitting ||
-                walletLoading ||
-                !wallet ||
-                isFrozen
-              }
-            >
-              {submitting
-                ? "Submitting..."
-                : isFrozen
-                  ? "Wallet Frozen"
-                  : "Submit Payout Request"}
-            </button>
+                <button
+                  type="submit"
+                  className="payout-submit-btn"
+                  disabled={
+                    submitting ||
+                    walletLoading ||
+                    !wallet ||
+                    !selectedOption ||
+                    isFrozen
+                  }
+                >
+                  {submitting
+                    ? "Submitting..."
+                    : isFrozen
+                      ? "Wallet Frozen"
+                      : "Submit Payout Request"}
+                </button>
+              </>
+            )}
           </form>
         </section>
 
@@ -627,7 +627,6 @@ function Payouts() {
               <h2>Payout History</h2>
               <p>Your payout requests and processing details.</p>
             </div>
-
             <span className="reward-count">
               {filteredPayouts.length} of {payouts.length} Records
             </span>
@@ -648,7 +647,6 @@ function Payouts() {
               aria-label="Filter by currency"
             >
               <option value="ALL">All Currencies</option>
-
               {[...new Set(
                 payouts.map((payout) => payout.currency).filter(Boolean)
               )].map((currency) => (
@@ -664,7 +662,6 @@ function Payouts() {
               aria-label="Filter by status"
             >
               <option value="ALL">All Statuses</option>
-
               {[...new Set(
                 payouts.map((payout) => payout.status).filter(Boolean)
               )].map((status) => (
@@ -689,13 +686,6 @@ function Payouts() {
 
           {loading ? (
             <p className="rewards-message">Loading payouts...</p>
-          ) : error ? (
-            <div className="vl-alert vl-alert-error" role="alert">
-              <span>Payout history could not be loaded.</span>
-              <button type="button" onClick={fetchPayouts}>
-                Retry
-              </button>
-            </div>
           ) : filteredPayouts.length === 0 ? (
             <div className="rewards-empty">
               <span aria-hidden="true">₹</span>
@@ -709,7 +699,8 @@ function Payouts() {
                   <tr>
                     <th>Reference</th>
                     <th>Currency</th>
-                    <th>Amount</th>
+                    <th>Wallet Amount</th>
+                    <th>Payout Value</th>
                     <th>Payment Method</th>
                     <th>Status</th>
                     <th>Failure Reason</th>
@@ -735,6 +726,10 @@ function Payouts() {
 
                       <td className="reward-amount">
                         {formatAmount(payout.amount)}
+                      </td>
+
+                      <td>
+                        ₹ {formatAmount(payout.payoutAmount)}
                       </td>
 
                       <td>

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../services/api";
+import "./Feedback.css";
 
 function Feedback() {
   const navigate = useNavigate();

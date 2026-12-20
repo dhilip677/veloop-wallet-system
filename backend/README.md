@@ -1,3 +1,4 @@
+
 # VELoop Rewards Wallet & Payout Backend
 
 A secure REST API backend for managing user wallets, reward credits, financial transactions, and payout requests. Built with Node.js, Express.js, MongoDB, and JWT authentication.
@@ -34,6 +35,8 @@ A secure REST API backend for managing user wallets, reward credits, financial t
 
 ### Rewards & Payouts
 - Admin-managed reward credits
+- Payout option management
+- Multiple payout methods
 - Payout request creation
 - Payout status tracking
 - Automatic refund handling for rejected or failed payouts
@@ -68,6 +71,7 @@ backend/
 │   ├── routes/
 │   ├── scripts/
 │   │   └── tests/
+│   ├── seed/
 │   ├── services/
 │   ├── utils/
 │   ├── validators/
@@ -154,6 +158,7 @@ ADMIN_PASSWORD=your_secure_admin_password
 - Use strong, unique secrets.
 - Configure the actual frontend URL in production.
 - Keep `.env.example` free of real credentials.
+- Configure `TEST_MONGO_URI` separately when running automated tests.
 
 ## 7. Create Admin Account
 
@@ -230,6 +235,7 @@ All API endpoints use the `/api` base path.
 | GET | `/api/wallet` | Get wallet |
 | POST | `/api/wallet/credit` | Credit wallet |
 | POST | `/api/wallet/debit` | Debit wallet |
+| GET | `/api/wallet/summary` | Get wallet summary |
 
 ### Transactions
 
@@ -244,6 +250,23 @@ All API endpoints use the `/api` base path.
 |---|---|---|
 | GET | `/api/rewards/my` | Get reward history |
 | POST | `/api/rewards/:userId/credit` | Credit user rewards |
+
+### Payout Options
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/payout/options` | Get active payout options |
+
+The payout options API provides active payout options configured by the backend.
+
+Supported payout methods:
+
+- UPI
+- PayPal
+- Amazon Gift Card
+- Google Play Gift Card
+
+Available options depend on the configured payout records.
 
 ### Payouts
 
@@ -266,6 +289,12 @@ All API endpoints use the `/api` base path.
 
 Protected endpoints require a valid JWT Bearer token. Administrative endpoints additionally require the ADMIN role.
 
+### Feedback
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/feedback` | Submit user feedback |
+
 ## 10. Automated Testing
 
 Run the complete automated test suite:
@@ -274,7 +303,7 @@ Run the complete automated test suite:
 npm test
 ```
 
-The custom test runner executes 14 test scripts sequentially and reports a PASS/FAIL summary.
+The custom test runner executes the configured test scripts sequentially.
 
 ### Individual Test Commands
 
@@ -311,7 +340,28 @@ npm run test:wallet-rollback
 - Database rollback verification
 - Concurrent payout refund protection
 
-**Test Database Safety:** Automated tests use a separate test database configured through `TEST_MONGO_URI`. Keep it separate from the main `MONGO_URI` database. Test scripts modify wallet balances and create test records.
+### Latest Test Results
+
+```text
+======================================
+TEST SUITE SUMMARY
+======================================
+Total Tests : 15
+Passed      : 15
+Failed      : 0
+======================================
+```
+
+**Test Result: ALL TESTS PASSED**
+
+### Test Database Safety
+
+Automated tests use a separate test database configured through `TEST_MONGO_URI`.
+
+- Keep the test database separate from the main `MONGO_URI` database.
+- Test scripts modify wallet balances and create test records.
+- Do not run test scripts against the production database.
+- Verify the test database connection before executing tests.
 
 ## 11. API Response Format
 
@@ -348,17 +398,19 @@ Before deploying:
 - Verify database transaction support.
 - Run the automated test suite.
 - Verify API authentication and authorization.
+- Verify payout option configuration.
 - Configure appropriate hosting and monitoring.
 
 ## 13. Project Status
 
 The backend includes the core wallet, rewards, payouts, authentication, administration, and transaction management modules.
 
-The automated test suite has successfully passed all 14 configured test scripts.
+The automated test suite has successfully completed all 15 tests, with 15 passed and 0 failed.
 
-API integration review, final security verification, deployment configuration, and frontend integration should be completed before production release.
+Further API integration review, final security verification, deployment configuration, and frontend integration should be verified before production release.
 
 ---
-**Project:** VELoop Rewards Wallet & Payout Backend
-**Version:** 1.0.0
+
+**Project:** VELoop Rewards Wallet & Payout Backend  
+**Version:** 1.0.0  
 **Status:** Backend development and core automated testing completed.

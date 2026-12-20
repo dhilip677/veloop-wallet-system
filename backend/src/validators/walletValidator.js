@@ -11,6 +11,11 @@ export const currencySchema = z.object({
 
 // Validate wallet credit/debit request
 export const walletTransactionSchema = z.object({
+  userId: z
+    .string()
+    .regex(/^[0-9a-fA-F]{24}$/, "Invalid user ID")
+    .optional(),
+
   currency: z.enum(WALLET_CURRENCIES, {
     error: "Invalid wallet currency",
   }),

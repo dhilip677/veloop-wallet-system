@@ -13,7 +13,10 @@ export const createPayoutController = async (req, res, next) => {
   try {
     const payout = await createPayout({
       userId: req.user._id,
-      ...req.body,
+      payoutOptionId: req.body.payoutOptionId,
+      paymentMethod: req.body.paymentMethod,
+      paymentDetails: req.body.paymentDetails,
+      idempotencyKey: req.body.idempotencyKey,
     });
 
     return res.status(201).json({
@@ -22,8 +25,10 @@ export const createPayoutController = async (req, res, next) => {
       data: {
         payout: {
           id: payout._id,
+          payoutOption: payout.payoutOption,
           currency: payout.currency,
           amount: payout.amount,
+          payoutAmount: payout.payoutAmount,
           paymentMethod: payout.paymentMethod,
           status: payout.status,
           createdAt: payout.createdAt,
@@ -56,7 +61,7 @@ export const getUserPayoutsController = async (req, res, next) => {
 export const getAllPayoutsController = async (req, res, next) => {
   try {
 
-    const { status, page, limit } = req.validatedQuery;
+  const { status, page, limit } = req.validatedQuery;
 
 const result = await getAllPayouts({
   status,

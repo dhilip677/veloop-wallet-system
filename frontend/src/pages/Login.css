@@ -240,3 +240,11 @@
     font-size: 24px;
   }
 }
+.login-submit:focus-visible,
+.password-toggle:focus-visible,
+.login-options a:focus-visible,
+.login-signup a:focus-visible,
+.login-back-home:focus-visible {
+  outline: 2px solid #287f78;
+  outline-offset: 3px;
+}

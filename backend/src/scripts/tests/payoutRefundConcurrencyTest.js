@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import User from "../../models/User.js";
 import Wallet from "../../models/Wallet.js";
 import Payout from "../../models/Payout.js";
+import PayoutOption from "../../models/PayoutOption.js";
 import Transaction from "../../models/Transaction.js";
 
 import {
@@ -49,6 +50,15 @@ async function runPayoutRefundConcurrencyTest() {
       email: "dhilip.test@example.com",
     });
 
+    const payoutOption = await PayoutOption.findOne({
+  method: "UPI",
+  active: true,
+}).sort({ requiredAmount: 1 });
+
+if (!payoutOption) {
+  throw new Error("Active UPI payout option not found in test database");
+}
+
     const admin = await User.findOne({
       email: "dhilip.test.admin@example.com",
       role: "ADMIN",
@@ -70,24 +80,23 @@ async function runPayoutRefundConcurrencyTest() {
       walletBefore.balances.get("VE") ?? 0;
 
     console.log("BALANCE BEFORE:", balanceBefore);
-
-    if (balanceBefore < TEST_AMOUNT) {
-      throw new Error("Insufficient VE balance for test");
-    }
-
+if (balanceBefore < payoutOption.requiredAmount) {
+  throw new Error(
+    `Insufficient VE balance. Required: ${payoutOption.requiredAmount}, Available: ${balanceBefore}`
+  );
+}
     const testId = `refund-concurrency-${Date.now()}`;
 
     // Create one payout using the test user
     const payout = await createPayout({
-      userId: user._id,
-      currency: "VE",
-      amount: TEST_AMOUNT,
-      paymentMethod: "UPI",
-      paymentDetails: {
-        upiId: "refund-test@okaxis",
-      },
-      idempotencyKey: testId,
-    });
+  userId: user._id,
+  payoutOptionId: payoutOption._id,
+  paymentMethod: payoutOption.method,
+  paymentDetails: {
+    upiId: "refund-test@okaxis",
+  },
+  idempotencyKey: testId,
+});
 
     console.log("PAYOUT ID:", payout._id.toString());
     console.log("Starting two simultaneous rejection requests...");

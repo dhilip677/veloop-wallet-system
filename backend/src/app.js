@@ -5,7 +5,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 
 import apiRoutes from "./routes/index.js";
-
+import payoutOptionRoutes from "./routes/payoutOptionRoutes.js";
 import {
   notFoundMiddleware,
   errorMiddleware,
@@ -37,6 +37,7 @@ const apiLimiter = rateLimit({
 });
 
 app.use("/api", apiLimiter);
+app.use("/api/payout/options", payoutOptionRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {

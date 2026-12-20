@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import Wallet from "../models/Wallet.js";
 import Payout from "../models/Payout.js";
 import Transaction from "../models/Transaction.js";
-
+import PayoutOption from "../models/PayoutOption.js";
 import { createAuditLog } from "./auditService.js";
 
 import {
@@ -21,6 +21,8 @@ const findExistingPayoutWithRetry = async ({
   idempotencyKey,
   currency,
   amount,
+  payoutOptionId,
+  payoutAmount,
   paymentMethod,
   paymentDetails,
 }) => {
@@ -37,6 +39,9 @@ const findExistingPayoutWithRetry = async ({
       const sameRequest =
         existingPayout.currency === currency &&
         existingPayout.amount === amount &&
+        existingPayout.payoutAmount === payoutAmount &&
+        existingPayout.payoutOption?.toString() ===
+          payoutOptionId.toString() &&
         existingPayout.paymentMethod === paymentMethod &&
         isDeepStrictEqual(
           existingPayout.paymentDetails,
@@ -69,12 +74,17 @@ const validateExistingPayout = ({
   existingPayout,
   currency,
   amount,
+  payoutOptionId,
+  payoutAmount,
   paymentMethod,
   paymentDetails,
 }) => {
   const sameRequest =
     existingPayout.currency === currency &&
     existingPayout.amount === amount &&
+    existingPayout.payoutAmount === payoutAmount &&
+    existingPayout.payoutOption?.toString() ===
+      payoutOptionId.toString() &&
     existingPayout.paymentMethod === paymentMethod &&
     isDeepStrictEqual(
       existingPayout.paymentDetails,
@@ -95,20 +105,13 @@ const validateExistingPayout = ({
 // Create a new payout request with idempotency protection
 export const createPayout = async ({
   userId,
-  currency,
-  amount,
+  payoutOptionId,
   paymentMethod,
   paymentDetails,
   idempotencyKey,
 }) => {
-  if (!WALLET_CURRENCIES.includes(currency)) {
-    const error = new Error("Invalid wallet currency");
-    error.statusCode = 400;
-    throw error;
-  }
-
-  if (!Number.isFinite(amount) || amount <= 0) {
-    const error = new Error("Invalid payout amount");
+  if (!mongoose.isValidObjectId(payoutOptionId)) {
+    const error = new Error("Invalid payout option");
     error.statusCode = 400;
     throw error;
   }
@@ -122,8 +125,6 @@ export const createPayout = async ({
     throw error;
   }
 
-  const normalizedKey = idempotencyKey.trim();
-
   if (
     typeof paymentMethod !== "string" ||
     !paymentMethod.trim()
@@ -133,31 +134,47 @@ export const createPayout = async ({
     throw error;
   }
 
-  const normalizedPaymentMethod = paymentMethod.trim();
+  const payoutOption = await PayoutOption.findOne({
+    _id: payoutOptionId,
+    active: true,
+  }).lean();
 
-  // Check existing request
-  const existingPayout = await Payout.findOne({
-    user: userId,
-    idempotencyKey: normalizedKey,
-  }).select("+paymentDetails");
+  if (!payoutOption) {
+    const error = new Error(
+      "Payout option not found or inactive"
+    );
+    error.statusCode = 400;
+    throw error;
+  }
 
-  if (existingPayout) {
-    return validateExistingPayout({
-      existingPayout,
-      currency,
-      amount,
-      paymentMethod: normalizedPaymentMethod,
-      paymentDetails,
-    });
+  const normalizedPaymentMethod =
+    paymentMethod.trim().toUpperCase();
+
+  if (normalizedPaymentMethod !== payoutOption.method) {
+    const error = new Error(
+      "Payout method does not match the selected payout option"
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const currency = payoutOption.currency;
+  const amount = payoutOption.requiredAmount;
+  const payoutAmount = payoutOption.payoutAmount;
+  const normalizedKey = idempotencyKey.trim();
+
+  if (!WALLET_CURRENCIES.includes(currency)) {
+    const error = new Error("Invalid wallet currency");
+    error.statusCode = 400;
+    throw error;
   }
 
   const session = await mongoose.startSession();
-
   let payout;
 
   try {
     await session.withTransaction(async () => {
-      // Recheck duplicate request inside transaction
+      // Check duplicate request inside transaction
       const existing = await Payout.findOne({
         user: userId,
         idempotencyKey: normalizedKey,
@@ -170,6 +187,8 @@ export const createPayout = async ({
           existingPayout: existing,
           currency,
           amount,
+          payoutOptionId,
+          payoutAmount,
           paymentMethod: normalizedPaymentMethod,
           paymentDetails,
         });
@@ -196,7 +215,9 @@ export const createPayout = async ({
         wallet.balances.get(currency) ?? 0;
 
       if (balanceBefore < amount) {
-        const error = new Error("Insufficient wallet balance");
+        const error = new Error(
+          "Insufficient wallet balance"
+        );
         error.statusCode = 400;
         throw error;
       }
@@ -241,8 +262,10 @@ export const createPayout = async ({
           {
             user: userId,
             wallet: wallet._id,
+            payoutOption: payoutOptionId,
             currency,
             amount,
+            payoutAmount,
             paymentMethod: normalizedPaymentMethod,
             paymentDetails,
             idempotencyKey: normalizedKey,
@@ -285,6 +308,8 @@ export const createPayout = async ({
           userId,
           amount,
           currency,
+          payoutAmount,
+          payoutOption: payoutOptionId,
           paymentMethod: normalizedPaymentMethod,
         },
         session,
@@ -300,7 +325,8 @@ export const createPayout = async ({
       error.code === 11000 ||
       error.code === 112 ||
       error.message === "Insufficient wallet balance" ||
-      error.message === "Wallet balance changed. Please retry." ||
+      error.message ===
+        "Wallet balance changed. Please retry." ||
       error.hasErrorLabel?.("TransientTransactionError");
 
     if (isConcurrencyError) {
@@ -310,6 +336,8 @@ export const createPayout = async ({
           idempotencyKey: normalizedKey,
           currency,
           amount,
+          payoutOptionId,
+          payoutAmount,
           paymentMethod: normalizedPaymentMethod,
           paymentDetails,
         });
@@ -329,7 +357,11 @@ export const createPayout = async ({
 export const getUserPayouts = async (userId) => {
   return Payout.find({ user: userId })
     .select(
-      "currency amount status paymentMethod reference failureReason processedAt createdAt updatedAt"
+      "payoutOption currency amount payoutAmount status paymentMethod reference failureReason processedAt createdAt updatedAt"
+    )
+    .populate(
+      "payoutOption",
+      "name method payoutAmount requiredAmount"
     )
     .sort({ createdAt: -1, _id: -1 })
     .lean();
@@ -356,10 +388,12 @@ export const getAllPayouts = async ({
 
   const [payouts, totalPayouts] = await Promise.all([
     Payout.find(filter)
-  .select(
-    "-paymentDetails -idempotencyKey -__v"
-  )
-  .populate("user", "name email")
+      .select("-paymentDetails -idempotencyKey -__v")
+      .populate("user", "name email")
+      .populate(
+        "payoutOption",
+        "name method payoutAmount requiredAmount"
+      )
       .sort({ createdAt: -1, _id: -1 })
       .skip((currentPage - 1) * pageSize)
       .limit(pageSize)
@@ -392,7 +426,9 @@ export const updatePayoutStatus = async ({
 
   try {
     await session.withTransaction(async () => {
-      const payout = await Payout.findById(payoutId).session(session);
+      const payout = await Payout.findById(
+        payoutId
+      ).session(session);
 
       if (!payout) {
         const error = new Error("Payout not found");
@@ -442,7 +478,8 @@ export const updatePayoutStatus = async ({
             failureReason:
               status === PAYOUT_STATUS.REJECTED ||
               status === PAYOUT_STATUS.FAILED
-                ? failureReason || "Payout was not completed"
+                ? failureReason ||
+                  "Payout was not completed"
                 : null,
           },
         },
@@ -467,7 +504,9 @@ export const updatePayoutStatus = async ({
         ).session(session);
 
         if (!wallet) {
-          const error = new Error("Wallet not found for refund");
+          const error = new Error(
+            "Wallet not found for refund"
+          );
           error.statusCode = 404;
           throw error;
         }
@@ -537,11 +576,14 @@ export const updatePayoutStatus = async ({
           oldStatus,
           newStatus: status,
           amount: payout.amount,
+          payoutAmount: payout.payoutAmount,
+          payoutOption: payout.payoutOption,
           currency: payout.currency,
           failureReason:
             status === PAYOUT_STATUS.REJECTED ||
             status === PAYOUT_STATUS.FAILED
-              ? failureReason || "Payout was not completed"
+              ? failureReason ||
+                "Payout was not completed"
               : null,
         },
         session,

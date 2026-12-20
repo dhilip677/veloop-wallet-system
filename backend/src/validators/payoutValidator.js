@@ -1,7 +1,6 @@
 
 import { z } from "zod";
 
-import { WALLET_CURRENCIES } from "../utils/constants.js";
 
 const payoutMethods = [
   "UPI",
@@ -10,17 +9,12 @@ const payoutMethods = [
   "GOOGLE_PLAY_GIFT_CARD",
 ];
 
+
 export const createPayoutSchema = z
   .object({
-    currency: z.enum(WALLET_CURRENCIES, {
-      error: "Invalid wallet currency",
-    }),
-
-    amount: z
-      .number()
-      .finite("Amount must be a valid number")
-      .positive("Payout amount must be greater than zero")
-      .max(1000000000, "Payout amount exceeds the allowed limit"),
+    payoutOptionId: z
+      .string()
+      .regex(/^[a-fA-F0-9]{24}$/, "Invalid payout option ID"),
 
     paymentMethod: z
       .string()
@@ -53,7 +47,6 @@ export const createPayoutSchema = z
 
     if (data.paymentMethod === "UPI") {
       requiredField = "upiId";
-
       const upiId = data.paymentDetails.upiId;
 
       if (
@@ -70,7 +63,6 @@ export const createPayoutSchema = z
 
     if (data.paymentMethod === "PAYPAL") {
       requiredField = "email";
-
       const email = data.paymentDetails.email;
 
       if (
@@ -90,7 +82,6 @@ export const createPayoutSchema = z
       data.paymentMethod === "GOOGLE_PLAY_GIFT_CARD"
     ) {
       requiredField = "giftCardEmail";
-
       const giftCardEmail = data.paymentDetails.giftCardEmail;
 
       if (
@@ -117,6 +108,7 @@ export const createPayoutSchema = z
       }
     }
   });
+
 
 export const updatePayoutStatusSchema = z.object({
   status: z.enum(

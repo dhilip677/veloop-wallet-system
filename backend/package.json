@@ -23,7 +23,8 @@
 "test:wallet-frozen": "node src/scripts/tests/walletFrozenTest.js",
 "test:wallet-invalid-input": "node src/scripts/tests/walletInvalidInputTest.js",
 "test:wallet-consistency": "node src/scripts/tests/walletTransactionConsistencyTest.js",
-"test:wallet-rollback": "node src/scripts/tests/walletRollbackTest.js"
+"test:wallet-rollback": "node src/scripts/tests/walletRollbackTest.js",
+"test:reward-frozen-wallet": "node src/scripts/tests/rewardFrozenWalletTest.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.0",

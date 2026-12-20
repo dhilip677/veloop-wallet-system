@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import User from "../../models/User.js";
 import Wallet from "../../models/Wallet.js";
 import Payout from "../../models/Payout.js";
+import PayoutOption from "../../models/PayoutOption.js";
 import Transaction from "../../models/Transaction.js";
 import { createPayout } from "../../services/payoutService.js";
 
@@ -45,6 +46,14 @@ async function runPayoutConcurrencyTest() {
     const user = await User.findOne({
       email: "dhilip.test@example.com",
     });
+    const payoutOption = await PayoutOption.findOne({
+  method: "UPI",
+  active: true,
+}).sort({ requiredAmount: 1 });
+
+if (!payoutOption) {
+  throw new Error("Active UPI payout option not found in test database");
+}
 
     if (!user) {
       throw new Error("Test user not found");
@@ -78,16 +87,15 @@ async function runPayoutConcurrencyTest() {
 
     const results = await Promise.allSettled(
       Array.from({ length: REQUEST_COUNT }, (_, index) =>
-        createPayout({
-          userId: user._id,
-          currency: "VE",
-          amount: TEST_AMOUNT,
-          paymentMethod: "UPI",
-          paymentDetails: {
-            upiId: "concurrency-test@okaxis",
-          },
-          idempotencyKey: `${testId}-${index + 1}`,
-        })
+       createPayout({
+  userId: user._id,
+  payoutOptionId: payoutOption._id,
+  paymentMethod: payoutOption.method,
+  paymentDetails: {
+    upiId: "concurrency-test@okaxis",
+  },
+  idempotencyKey: `${testId}-${index + 1}`,
+})
       )
     );
 

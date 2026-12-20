@@ -247,3 +247,10 @@
     font-size: 24px;
   }
 }
+.register-submit:focus-visible,
+.register-password-toggle:focus-visible,
+.register-login a:focus-visible,
+.register-back-home:focus-visible {
+  outline: 2px solid #287f78;
+  outline-offset: 3px;
+}

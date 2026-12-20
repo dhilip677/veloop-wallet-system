@@ -295,8 +295,7 @@ function Transactions() {
                           {formatAmount(transaction.amount)}
                         </td>
 
-                        <td>{transaction.currency || "INR"}</td>
-
+<td>{transaction.currency || "N/A"}</td>
                         <td>
                           <span className={getStatusClass(transaction.status)}>
                             {transaction.status || "UNKNOWN"}

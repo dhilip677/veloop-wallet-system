@@ -2963,20 +2963,48 @@ a:focus-visible {
 }
 
 /* Responsive layout */
+/* Mobile Sidebar Layout */
 @media (max-width: 700px) {
   .sidebar {
-    width: 210px;
-    padding: 20px 13px;
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    height: auto;
+    min-height: auto;
+    padding: 17px;
+    overflow: visible;
+    box-shadow: none;
   }
 
-  .main-content {
-    margin-left: 210px;
-    width: calc(100% - 210px);
+  .sidebar-header {
+    margin-bottom: 15px;
+  }
+
+  .sidebar .menu-title,
+  .sidebar .sidebar-bottom {
+    display: none;
+  }
+
+  .sidebar .sidebar-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 7px;
+    padding-bottom: 5px;
   }
 
   .sidebar .nav-link {
-    padding: 11px 9px;
+    width: auto;
+    flex-shrink: 0;
+    padding: 10px 12px;
     font-size: 12px;
+  }
+
+  .main-content {
+    margin-left: 0;
+    width: 100%;
+    min-height: auto;
+    padding: 20px 15px;
   }
 }
 

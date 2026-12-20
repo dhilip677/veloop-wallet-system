@@ -1,3 +1,4 @@
+
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import Welcome from "./pages/Welcome";
@@ -22,6 +23,8 @@ function App() {
       <Route path="/" element={<Welcome />} />
       <Route path="/welcome" element={<Welcome />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/feedback" element={<Feedback />} />
 
       {/* Login Required Routes */}
       <Route element={<ProtectedRoute />}>
@@ -32,13 +35,13 @@ function App() {
         <Route path="/payouts" element={<Payouts />} />
         <Route path="/profile" element={<Profile />} />
       </Route>
-<Route path="/register" element={<Register />} />
+
       {/* Admin Only Routes */}
       <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
         <Route path="/admin-wallets" element={<AdminWallets />} />
         <Route path="/audit-logs" element={<AuditLogs />} />
       </Route>
-<Route path="/feedback" element={<Feedback />} />
+
       {/* Unknown Routes */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
