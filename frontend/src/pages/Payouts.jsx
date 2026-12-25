@@ -204,8 +204,8 @@ function Payouts() {
 
     const requiredAmount = Number(selectedOption.requiredAmount);
     const availableBalance = Number(
-      wallet.balances?.[selectedOption.currency] ?? 0
-    );
+  wallet?.balances?.VE ?? 0
+);
 
     if (
       !Number.isFinite(requiredAmount) ||
@@ -351,8 +351,8 @@ function Payouts() {
     PAYMENT_METHOD_LABELS[value] || value || "—";
 
   const availableBalance = Number(
-    wallet?.balances?.[selectedOption?.currency] ?? 0
-  );
+  wallet?.balances?.VE ?? 0
+);
 
   const isFrozen = Boolean(wallet?.isFrozen);
 
